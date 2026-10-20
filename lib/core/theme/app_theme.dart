@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+class AppTheme {
+  AppTheme._();
+
+  static ThemeData get light {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: AppColors.teal,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: AppColors.teal,
+      onPrimary: AppColors.white,
+      secondary: AppColors.navy,
+      onSecondary: AppColors.white,
+      surface: AppColors.white,
+      onSurface: AppColors.navy,
+      outline: AppColors.border,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: AppColors.background,
+      textTheme: ThemeData.light().textTheme.apply(
+        bodyColor: AppColors.navy,
+        displayColor: AppColors.navy,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.teal,
+          foregroundColor: AppColors.white,
+          minimumSize: const Size(double.infinity, 52),
+          elevation: 0,
+          textStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      ),
+    );
+  }
+}

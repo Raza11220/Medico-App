@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "894497703553",
+    "project_id": "medico-34a64",
+    "storage_bucket": "medico-34a64.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:894497703553:android:81ab91cae9060f225f6f80",
+        "android_client_info": {
+          "package_name": "com.medico.medico"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBwo9NngKhFxwdC84LoFbpiezn-YtuYZtI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
