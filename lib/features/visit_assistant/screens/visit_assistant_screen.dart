@@ -3,13 +3,16 @@ import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/services/session_service.dart';
+import 'package:medico/core/utils/navigation.dart';
 import 'package:medico/core/widgets/async_button.dart';
 import 'package:medico/core/widgets/form_field.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
+import 'package:medico/features/visit_assistant/screens/guidance_screen.dart';
+import 'package:medico/features/visit_assistant/screens/image_assessment_screen.dart';
+import 'package:medico/features/visit_assistant/screens/skin_photo_screen.dart';
 
 class VisitAssistantScreen extends StatefulWidget {
   const VisitAssistantScreen({super.key});
@@ -19,12 +22,17 @@ class VisitAssistantScreen extends StatefulWidget {
 }
 
 class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
-  String notes = '', result = '';
+  String notes = '';
   Uint8List? image;
   bool consent = false;
 
   @override
-  Widget build(BuildContext context) => ScreenLayout('Prepare for a visit', [
+  Widget build(BuildContext context) => ScreenLayout('Symptom checker', [
+    Image.asset(
+      'assets/images/medical-kit-3d.png',
+      height: 120,
+      excludeFromSemantics: true,
+    ),
     const Text(
       'Organize symptoms and questions for your clinician. AI output can be inaccurate. This tool cannot diagnose conditions or assess emergencies.',
     ),
@@ -32,10 +40,9 @@ class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
       'What changed and when?',
       (s) {
         notes = s;
-        if (consent || result.isNotEmpty) {
+        if (consent) {
           setState(() {
             consent = false;
-            result = '';
           });
         }
       },
@@ -48,37 +55,26 @@ class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
         onPressed: () => setState(() {
           image = null;
           consent = false;
-          result = '';
         }),
         child: const Text('Remove photo'),
       ),
     ],
-    for (final source in ImageSource.values)
-      AsyncButton(
-        source == ImageSource.camera ? 'Take a photo' : 'Choose a JPEG',
-        () async {
-          final file = await ImagePicker().pickImage(
-            source: source,
-            maxWidth: 1024,
-            imageQuality: 76,
-          );
-          if (file == null) return;
-          final data = await file.readAsBytes();
-          if (data.length > 1800000 ||
-              data.length < 3 ||
-              data[0] != 255 ||
-              data[1] != 216) {
-            throw StateError('Choose a JPEG up to 1.8 MB.');
-          }
-          if (mounted) {
-            setState(() {
-              image = data;
-              consent = false;
-              result = '';
-            });
-          }
-        },
-      ),
+    OutlinedButton.icon(
+      icon: const Icon(Icons.add_a_photo_outlined),
+      label: const Text('Check a skin photo'),
+      onPressed: () async {
+        final file = await Navigator.push<Uint8List>(
+          context,
+          MaterialPageRoute(builder: (_) => const SkinPhotoScreen()),
+        );
+        if (file != null && mounted) {
+          setState(() {
+            image = file;
+            consent = false;
+          });
+        }
+      },
+    ),
     const Text(
       'Exclude identifying information, faces and private documents. The text and optional photo will be sent to OpenAI through Medico for analysis.',
     ),
@@ -88,7 +84,7 @@ class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
       onChanged: (v) => setState(() => consent = v == true),
     ),
     AsyncButton('Prepare questions', () async {
-      if (notes.isEmpty || !consent) {
+      if (notes.trim().isEmpty || !consent) {
         throw StateError('Add a description and confirm consent.');
       }
       final input = notes, photo = image;
@@ -119,7 +115,17 @@ class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
               if (photo != null) 'image': base64Encode(photo),
             });
         if (mounted && consent && input == notes && photo == image) {
-          setState(() => result = reply.data['text']);
+          if (!context.mounted ||
+              FirebaseAuth.instance.currentUser?.uid != user.uid) {
+            return;
+          }
+          final result = reply.data['text'] as String;
+          pushScreen(
+            context,
+            photo == null
+                ? GuidanceScreen(result)
+                : ImageAssessmentScreen(result, photo),
+          );
         }
       } on FirebaseFunctionsException catch (e) {
         throw StateError(
@@ -129,6 +135,5 @@ class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
         );
       }
     }),
-    if (result.isNotEmpty) SelectableText(result),
   ]);
 }

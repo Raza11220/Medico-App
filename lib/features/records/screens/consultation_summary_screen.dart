@@ -1,4 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'package:medico/core/widgets/doctor_portrait.dart';
+import 'package:medico/core/widgets/firestore_document.dart';
+
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -27,6 +31,18 @@ class ConsultationSummaryScreen extends StatelessWidget {
           : data['prescription'] as String,
     ];
     return ScreenLayout('Consultation summary', [
+      if (data['doctorId'] is String)
+        FirestoreDocument(
+          db.collection('doctors').doc(data['doctorId']),
+          (d) => ListTile(
+            leading: DoctorAvatar(
+              demo: d['isDemo'] == true,
+              photo: DoctorPhoto.prescription,
+            ),
+            title: Text(d['name'] ?? 'Doctor'),
+            subtitle: Text(d['specialty'] ?? ''),
+          ),
+        ),
       for (final (i, line) in lines.indexed)
         SelectableText(
           line,

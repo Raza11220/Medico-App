@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:medico/core/services/firestore_service.dart';
 import 'package:medico/core/utils/navigation.dart';
 import 'package:medico/core/widgets/action_tile.dart';
+import 'package:medico/core/widgets/doctor_portrait.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 import 'package:medico/features/appointments/screens/choose_time_screen.dart';
 
@@ -21,7 +22,12 @@ class ChooseDateScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScreenLayout('Choose a date', [
-    Text(doctorName, style: Theme.of(context).textTheme.titleLarge),
+    ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: DoctorAvatar(demo: isDemo, photo: DoctorPhoto.booking),
+      title: Text(doctorName, style: Theme.of(context).textTheme.titleLarge),
+      subtitle: isDemo ? const Text('Demo profile') : null,
+    ),
     const Text('Available days in your local time zone'),
     StreamBuilder<QuerySnapshot<DocumentData>>(
       stream: db

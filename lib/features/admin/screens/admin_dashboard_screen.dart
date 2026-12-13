@@ -6,8 +6,10 @@ import 'package:medico/core/services/session_service.dart';
 import 'package:medico/core/utils/navigation.dart';
 import 'package:medico/core/widgets/action_tile.dart';
 import 'package:medico/core/widgets/async_button.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 import 'package:medico/features/admin/screens/appointment_management_screen.dart';
+import 'package:medico/features/admin/screens/complaints_management_screen.dart';
 import 'package:medico/features/admin/screens/doctor_management_screen.dart';
 import 'package:medico/features/admin/screens/patient_management_screen.dart';
 
@@ -16,8 +18,36 @@ class AdminDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ScreenLayout('Administration', [
-    Text('Clinic overview', style: Theme.of(context).textTheme.headlineSmall),
+    Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xff092D53),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Row(
+        children: [
+          MedicoIcon(MedicoGlyph.shieldWhite),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Clinic overview',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
     for (final (group, label, icon, page) in [
+      (
+        'complaints',
+        'Complaints',
+        Icons.support_agent,
+        const ComplaintsManagementScreen(),
+      ),
       (
         'doctors',
         'Doctors',

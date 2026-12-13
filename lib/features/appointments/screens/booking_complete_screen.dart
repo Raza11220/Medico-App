@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 
 class BookingCompleteScreen extends StatelessWidget {
   const BookingCompleteScreen(this.id, this.isDemo, {super.key});
@@ -13,10 +14,10 @@ class BookingCompleteScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          const Icon(
-            Icons.check_circle_outline,
-            size: 72,
-            color: AppColors.teal,
+          const CircleAvatar(
+            radius: 36,
+            backgroundColor: AppColors.teal,
+            child: MedicoIcon(MedicoGlyph.checkWhite, size: 44),
           ),
           const SizedBox(height: 24),
           const Text(

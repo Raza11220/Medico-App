@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 
 class VideoCallScreen extends StatefulWidget {
   const VideoCallScreen({super.key, required this.appointmentId});
@@ -471,14 +472,16 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                   IconButton.filled(
                     tooltip: _muted ? 'Unmute microphone' : 'Mute microphone',
                     onPressed: controlsEnabled ? _toggleMic : null,
-                    icon: Icon(_muted ? Icons.mic_off : Icons.mic),
+                    icon: _muted
+                        ? const Icon(Icons.mic_off)
+                        : const MedicoIcon(MedicoGlyph.mic),
                   ),
                   IconButton.filled(
                     tooltip: _cameraOff ? 'Turn camera on' : 'Turn camera off',
                     onPressed: controlsEnabled ? _toggleCamera : null,
-                    icon: Icon(
-                      _cameraOff ? Icons.videocam_off : Icons.videocam,
-                    ),
+                    icon: _cameraOff
+                        ? const Icon(Icons.videocam_off)
+                        : const MedicoIcon(MedicoGlyph.videoWhite),
                   ),
                   IconButton.filled(
                     tooltip: 'Switch camera',
@@ -494,7 +497,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.call_end),
+                    icon: const MedicoIcon(MedicoGlyph.phone),
                   ),
                 ],
               ),

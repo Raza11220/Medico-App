@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/auth/screens/reset_password_screen.dart';
 import 'package:medico/features/doctor/screens/doctor_application_screen.dart';
 
@@ -330,7 +331,13 @@ class _AuthScreenState extends State<AuthScreen> {
   }) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: AppColors.textSecondary),
+      prefixIcon: icon == Icons.person_outline
+          ? const Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: MedicoIcon(MedicoGlyph.personMuted),
+            )
+          : Icon(icon, color: AppColors.textSecondary),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AppColors.white,
@@ -378,12 +385,22 @@ class _AuthScreenState extends State<AuthScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset(
-                        'assets/images/medico-logo.png',
-                        width: 160,
-                        height: 56,
-                        fit: BoxFit.contain,
+                      Center(
+                        child: Image.asset(
+                          'assets/images/medico-logo.png',
+                          width: 142,
+                          height: 53,
+                          fit: BoxFit.contain,
+                        ),
                       ),
+                      if (!_isSignUp)
+                        Center(
+                          child: Image.asset(
+                            'assets/images/medical-kit-3d.png',
+                            height: 155,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
                       const SizedBox(height: 32),
                       Text(
                         settingUp
@@ -485,11 +502,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                       });
                                     }
                                   : null,
-                              icon: Icon(
-                                _hidePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
+                              icon: _hidePassword
+                                  ? const MedicoIcon(MedicoGlyph.eye)
+                                  : const Icon(Icons.visibility_off_outlined),
                             ),
                           ),
                           validator: (value) {

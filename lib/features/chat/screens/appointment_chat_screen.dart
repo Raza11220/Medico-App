@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 
 class AppointmentChatScreen extends StatefulWidget {
   const AppointmentChatScreen({
@@ -122,11 +123,7 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.chat_bubble_outline,
-              size: 40,
-              color: AppColors.teal,
-            ),
+            const MedicoIcon(MedicoGlyph.chat, color: AppColors.teal, size: 40),
             const SizedBox(height: 16),
             Text(text, textAlign: TextAlign.center),
             if (retry != null)
@@ -343,10 +340,7 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.teal,
                             ),
-                            icon: const Icon(
-                              Icons.send_rounded,
-                              color: Colors.white,
-                            ),
+                            icon: const MedicoIcon(MedicoGlyph.send),
                           ),
                   ],
                 ),

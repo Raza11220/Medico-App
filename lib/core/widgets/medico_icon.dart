@@ -31,9 +31,9 @@ enum MedicoGlyph {
   video('video-00A5B4'),
   videoWhite('video-FFFFFF');
 
-  const MedicoGlyph(this.file);
-  final String file;
-  String get path => 'assets/icons/$file.svg';
+  const MedicoGlyph(this.assetName);
+  final String assetName;
+  String get path => 'assets/icons/$assetName.svg';
 }
 
 class MedicoIcon extends StatelessWidget {
@@ -44,12 +44,18 @@ class MedicoIcon extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-    glyph.path,
-    width: size,
-    height: size,
-    matchTextDirection: glyph == MedicoGlyph.back,
-    excludeFromSemantics: true,
-    colorFilter: color == null ? null : ColorFilter.mode(color!, BlendMode.srcIn),
+  Widget build(BuildContext context) => Center(
+    widthFactor: 1,
+    heightFactor: 1,
+    child: SvgPicture.asset(
+      glyph.path,
+      width: size,
+      height: size,
+      matchTextDirection: glyph == MedicoGlyph.back,
+      excludeFromSemantics: true,
+      colorFilter: color == null
+          ? null
+          : ColorFilter.mode(color!, BlendMode.srcIn),
+    ),
   );
 }

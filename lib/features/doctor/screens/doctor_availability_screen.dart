@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 
 class DoctorAvailabilityScreen extends StatefulWidget {
   const DoctorAvailabilityScreen({super.key, required this.doctorId});
@@ -331,7 +332,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                         const SizedBox(height: 20),
                         OutlinedButton.icon(
                           onPressed: _saving ? null : _pickDate,
-                          icon: const Icon(Icons.calendar_today),
+                          icon: const MedicoIcon(MedicoGlyph.calendarMuted),
                           label: Text(
                             MaterialLocalizations.of(context)
                                 .formatMediumDate(_day),
@@ -340,7 +341,7 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _saving ? null : _pickTime,
-                          icon: const Icon(Icons.access_time),
+                          icon: const MedicoIcon(MedicoGlyph.clock),
                           label: Text('Start: ${_time.format(context)}'),
                         ),
                         const SizedBox(height: 16),
@@ -354,7 +355,17 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text('Add slot'),
+                              : const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    MedicoIcon(
+                                      MedicoGlyph.plusMuted,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text('Add slot'),
+                                  ],
+                                ),
                         ),
                       ],
                     ),

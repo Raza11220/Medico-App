@@ -59,6 +59,20 @@ service cloud.firestore {
       return id is string && id.matches('[a-zA-Z0-9_-]{1,128}');
     }
 
+    match /complaints/{id} {
+      allow read: if active() && (admin() || resource.data.userId == uid());
+      allow create: if active()
+        && next().keys().hasOnly(['userId', 'subject', 'message', 'category', 'status', 'createdAt'])
+        && next().userId == uid() && next().status == 'Open'
+        && next().category in ['Appointment', 'Account', 'Technical', 'Other']
+        && text(next().subject, 100) && text(next().message, 2000)
+        && next().createdAt == request.time;
+      allow update: if active() && admin() && resource.data.status != 'Resolved'
+        && changed(['status', 'reply', 'updatedAt'])
+        && next().status in ['In progress', 'Resolved']
+        && text(next().reply, 2000) && next().updatedAt == request.time;
+    }
+
     match /suspended/{id} {
       allow get: if signed() && uid() == id || admin();
       allow list, create, delete: if admin();

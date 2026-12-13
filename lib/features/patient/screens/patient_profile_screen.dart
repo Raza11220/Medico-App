@@ -12,6 +12,7 @@ import 'package:medico/features/auth/screens/reset_password_screen.dart';
 import 'package:medico/features/doctor/screens/doctor_application_screen.dart';
 import 'package:medico/features/notifications/screens/notifications_screen.dart';
 import 'package:medico/features/patient/screens/edit_patient_profile_screen.dart';
+import 'package:medico/features/support/screens/help_screen.dart';
 
 class PatientProfileScreen extends StatelessWidget {
   const PatientProfileScreen({super.key});
@@ -48,6 +49,12 @@ class PatientProfileScreen extends StatelessWidget {
         'Updates and push preferences',
         Icons.notifications_outlined,
         () => pushScreen(context, const NotificationsScreen()),
+      ),
+      ActionTile(
+        'Help & complaints',
+        'Contact Medico support',
+        Icons.help_outline,
+        () => pushScreen(context, const HelpScreen()),
       ),
       ActionTile(
         'Reset password',

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/appointments/screens/appointment_details_screen.dart';
 import 'package:medico/features/appointments/services/appointment_service.dart';
 import 'package:medico/features/chat/screens/appointment_chat_screen.dart';
@@ -246,7 +247,7 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
                     AppointmentDetailsScreen(document.id, doctor: true),
               ),
             ),
-            icon: const Icon(Icons.event_note),
+            icon: const MedicoIcon(MedicoGlyph.file),
             label: const Text('Visit details'),
           ),
           Row(
@@ -332,7 +333,7 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
                         ),
                       );
                     },
-              icon: const Icon(Icons.chat_bubble_outline),
+              icon: const MedicoIcon(MedicoGlyph.chat, color: AppColors.teal),
               label: Text(
                 status == 'completed' ? 'View chat' : 'Chat with patient',
               ),
@@ -351,7 +352,7 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
                         ),
                       );
                     },
-              icon: const Icon(Icons.video_call_outlined),
+              icon: const MedicoIcon(MedicoGlyph.videoWhite),
               label: const Text('Join video call'),
             ),
           ],

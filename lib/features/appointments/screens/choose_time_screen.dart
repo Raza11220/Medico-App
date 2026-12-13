@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/appointments/screens/booking_complete_screen.dart';
 import 'package:medico/features/appointments/screens/booking_summary_screen.dart';
 import 'package:medico/features/appointments/services/appointment_service.dart';
@@ -222,7 +223,7 @@ class _ChooseTimeScreenState extends State<ChooseTimeScreen> {
               child: ListTile(
                 selected: selected,
                 contentPadding: const EdgeInsets.all(16),
-                leading: const Icon(Icons.schedule, color: AppColors.teal),
+                leading: const MedicoIcon(MedicoGlyph.clock),
                 title: Text(
                   _slotLabel(
                     data['startAt'] as Timestamp,
@@ -230,10 +231,9 @@ class _ChooseTimeScreenState extends State<ChooseTimeScreen> {
                   ),
                   style: const TextStyle(height: 1.6),
                 ),
-                trailing: Icon(
-                  selected ? Icons.check_circle : Icons.circle_outlined,
-                  color: AppColors.teal,
-                ),
+                trailing: selected
+                    ? const MedicoIcon(MedicoGlyph.check)
+                    : const Icon(Icons.circle_outlined, color: AppColors.teal),
                 onTap: _saving
                     ? null
                     : () => setState(() => _selectedSlotId = slot.id),

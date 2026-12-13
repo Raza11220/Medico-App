@@ -7,6 +7,7 @@ import 'package:medico/core/utils/feedback.dart';
 import 'package:medico/core/utils/navigation.dart';
 import 'package:medico/core/widgets/action_tile.dart';
 import 'package:medico/core/widgets/async_button.dart';
+import 'package:medico/core/widgets/doctor_portrait.dart';
 import 'package:medico/core/widgets/firestore_document.dart';
 import 'package:medico/core/widgets/firestore_list.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
@@ -14,6 +15,7 @@ import 'package:medico/features/appointments/screens/choose_date_screen.dart';
 import 'package:medico/features/appointments/services/appointment_service.dart';
 import 'package:medico/features/chat/screens/appointment_chat_screen.dart';
 import 'package:medico/features/doctor/screens/complete_visit_screen.dart';
+import 'package:medico/features/doctor/screens/patient_history_screen.dart';
 import 'package:medico/features/records/screens/consultation_summary_screen.dart';
 import 'package:medico/features/video_call/screens/video_lobby_screen.dart';
 
@@ -44,11 +46,13 @@ class AppointmentDetailsScreen extends StatelessWidget {
                 db.collection('doctors').doc(a['doctorId']),
                 (d) => Column(
                   children: [
-                    ActionTile(
-                      d['name'] ?? 'Doctor',
-                      d['specialty'] ?? '',
-                      Icons.medical_services_outlined,
-                      null,
+                    ListTile(
+                      leading: DoctorAvatar(
+                        demo: d['isDemo'] == true,
+                        photo: DoctorPhoto.details,
+                      ),
+                      title: Text(d['name'] ?? 'Doctor'),
+                      subtitle: Text(d['specialty'] ?? ''),
                     ),
                     if (d['isPublished'] == true &&
                         ['requested', 'confirmed'].contains(status) &&
@@ -90,6 +94,19 @@ class AppointmentDetailsScreen extends StatelessWidget {
                 'Check your call details',
                 Icons.videocam_outlined,
                 () => pushScreen(context, VideoLobbyScreen(appointmentId: id)),
+              ),
+            if (doctor && ['confirmed', 'completed'].contains(status))
+              ActionTile(
+                'Patient medical history',
+                'Your previous visits with this patient',
+                Icons.folder_outlined,
+                () => pushScreen(
+                  context,
+                  PatientHistoryScreen(
+                    doctorId: a['doctorId'],
+                    patientId: a['patientId'],
+                  ),
+                ),
               ),
             if (status == 'confirmed' && doctor)
               ActionTile(

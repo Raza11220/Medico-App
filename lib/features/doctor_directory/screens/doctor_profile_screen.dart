@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/doctor_portrait.dart';
 import 'package:medico/features/appointments/screens/choose_date_screen.dart';
 import 'package:medico/features/doctor_directory/utils/doctor_fields.dart';
 
@@ -58,14 +59,9 @@ class DoctorProfileScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      const CircleAvatar(
-                        radius: 44,
-                        backgroundColor: Color(0xFFE1F5F4),
-                        child: Icon(
-                          Icons.medical_services_outlined,
-                          size: 40,
-                          color: AppColors.teal,
-                        ),
+                      DoctorAvatar(
+                        demo: data['isDemo'] == true,
+                        photo: DoctorPhoto.profile,
                       ),
                       const SizedBox(height: 20),
                       Text(

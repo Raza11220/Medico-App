@@ -5,6 +5,7 @@ import 'package:medico/core/services/firestore_service.dart';
 import 'package:medico/core/services/session_service.dart';
 import 'package:medico/core/widgets/async_button.dart';
 import 'package:medico/core/widgets/form_field.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 
 class EditPatientProfileScreen extends StatefulWidget {
@@ -37,7 +38,7 @@ class _EditPatientProfileScreenState extends State<EditPatientProfileScreen> {
       initial: values['name'],
     ),
     OutlinedButton.icon(
-      icon: const Icon(Icons.event_outlined),
+      icon: const MedicoIcon(MedicoGlyph.calendarMuted),
       label: Text(values['dob'] == '' ? 'Choose date of birth' : values['dob']),
       onPressed: () async {
         final d = await showDatePicker(

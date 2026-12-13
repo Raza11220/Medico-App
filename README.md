@@ -2,7 +2,7 @@
   <img src="assets/images/medico-logo.png" width="295" alt="Medico">
 </p>
 
-<h1 align="center">Your health. Closer to care.</h1>
+<h1 align="center">Better care, closer to you.</h1>
 
 <p align="center">
   Find a doctor, book a visit and keep your consultation notes in one Android app.
@@ -41,6 +41,50 @@
 
 The images above are rendered from the Flutter screens. The doctor profile uses fictional data.
 
+<details>
+<summary><strong>🗺️ Explore the 34 Figma frames and their Flutter screens</strong></summary>
+
+The table links each design to its main screen. Registration, booking and video calls also use additional steps. The [SVG icons](assets/icons) and [images](assets/images) ship with the app. Sample portraits appear only on demo doctor profiles and their related visits.
+
+| Frame | Design | Flutter entry point |
+| --- | --- | --- |
+| 01 | Splash | [splash_screen.dart](lib/features/auth/screens/splash_screen.dart) |
+| 02 | Welcome | [welcome_screen.dart](lib/features/auth/screens/welcome_screen.dart) |
+| 03 | Sign in | [auth_screen.dart](lib/features/auth/screens/auth_screen.dart) |
+| 04 | Create account | [create_account_screen.dart](lib/features/auth/screens/create_account_screen.dart) |
+| 05 | Patient profile | [edit_patient_profile_screen.dart](lib/features/patient/screens/edit_patient_profile_screen.dart) |
+| 06 | Home | [patient_home_screen.dart](lib/features/patient/screens/patient_home_screen.dart) |
+| 07 | Symptom checker | [visit_assistant_screen.dart](lib/features/visit_assistant/screens/visit_assistant_screen.dart) |
+| 08 | AI guidance | [guidance_screen.dart](lib/features/visit_assistant/screens/guidance_screen.dart) |
+| 09 | Find doctors | [doctor_search_screen.dart](lib/features/doctor_directory/screens/doctor_search_screen.dart) |
+| 10 | Doctor profile | [doctor_profile_screen.dart](lib/features/doctor_directory/screens/doctor_profile_screen.dart) |
+| 11 | Book appointment | [choose_date_screen.dart](lib/features/appointments/screens/choose_date_screen.dart) |
+| 12 | Appointment details | [appointment_details_screen.dart](lib/features/appointments/screens/appointment_details_screen.dart) |
+| 13 | Health records | [medical_records_screen.dart](lib/features/records/screens/medical_records_screen.dart) |
+| 14 | My appointments | [my_appointments_screen.dart](lib/features/patient/screens/my_appointments_screen.dart) |
+| 15 | Video consultation | [video_call_screen.dart](lib/features/video_call/screens/video_call_screen.dart) |
+| 16 | Doctor chat | [appointment_chat_screen.dart](lib/features/chat/screens/appointment_chat_screen.dart) |
+| 17 | E-prescription | [consultation_summary_screen.dart](lib/features/records/screens/consultation_summary_screen.dart) |
+| 18 | Reset password | [reset_password_screen.dart](lib/features/auth/screens/reset_password_screen.dart) |
+| 19 | Notifications | [notifications_screen.dart](lib/features/notifications/screens/notifications_screen.dart) |
+| 20 | Profile & settings | [patient_profile_screen.dart](lib/features/patient/screens/patient_profile_screen.dart) |
+| 21 | Help & complaints | [help_screen.dart](lib/features/support/screens/help_screen.dart) |
+| 22 | Doctor verification | [doctor_application_screen.dart](lib/features/doctor/screens/doctor_application_screen.dart) |
+| 23 | Doctor dashboard | [doctor_dashboard_screen.dart](lib/features/doctor/screens/doctor_dashboard_screen.dart) |
+| 24 | Manage availability | [doctor_availability_screen.dart](lib/features/doctor/screens/doctor_availability_screen.dart) |
+| 25 | Appointment requests | [appointment_requests_screen.dart](lib/features/doctor/screens/appointment_requests_screen.dart) |
+| 26 | Patient medical history | [patient_history_screen.dart](lib/features/doctor/screens/patient_history_screen.dart) |
+| 27 | Write e-prescription | [complete_visit_screen.dart](lib/features/doctor/screens/complete_visit_screen.dart) |
+| 28 | Admin dashboard | [admin_dashboard_screen.dart](lib/features/admin/screens/admin_dashboard_screen.dart) |
+| 29 | Doctor verification | [doctor_management_screen.dart](lib/features/admin/screens/doctor_management_screen.dart) |
+| 30 | User management | [patient_management_screen.dart](lib/features/admin/screens/patient_management_screen.dart) |
+| 31 | Complaints management | [complaints_management_screen.dart](lib/features/admin/screens/complaints_management_screen.dart) |
+| 32 | Check a skin photo | [skin_photo_screen.dart](lib/features/visit_assistant/screens/skin_photo_screen.dart) |
+| 33 | Review your photo | [review_photo_screen.dart](lib/features/visit_assistant/screens/review_photo_screen.dart) |
+| 34 | Image assessment | [image_assessment_screen.dart](lib/features/visit_assistant/screens/image_assessment_screen.dart) |
+
+</details>
+
 <a id="features"></a>
 
 ## 🩺 What each person can do
@@ -49,7 +93,11 @@ The images above are rendered from the Flutter screens. The doctor profile uses 
 | --- | --- |
 | <img src="docs/assets/icons/person.svg" width="20" alt=""> **Patient** | Find a doctor by name, specialty or fee. Book or reschedule a visit, upload a report and save a consultation PDF. |
 | <img src="docs/assets/icons/heart.svg" width="20" alt=""> **Doctor** | Submit credentials, set fees and availability, respond to requests, and issue visit summaries with optional prescriptions. |
-| <img src="docs/assets/icons/shield.svg" width="20" alt=""> **Administrator** | Review applications, publish or hide listings, suspend or restore accounts and cancel upcoming appointments. |
+| <img src="docs/assets/icons/shield.svg" width="20" alt=""> **Administrator** | Review applications, publish or hide listings, suspend or restore accounts cancel upcoming appointments and respond to support requests. |
+
+### 💬 Help and complaints
+
+Patients and doctors can open **Help & complaints** in their profile or settings. Each request shows the latest administrator reply. Administrators can send an update or resolve the request from **Complaints**. Deploy the updated [Firestore rules](firestore.rules) before testing this flow.
 
 ### From booking to follow-up
 
@@ -162,7 +210,7 @@ Each screen lives in its own `snake_case_screen.dart` file under `lib/features/<
 | 💬 Consultations | [Chat](lib/features/chat) · [Video lobby and calls](lib/features/video_call) |
 | 📋 Patient tools | [Records](lib/features/records) · [Notifications](lib/features/notifications) · [Visit assistant](lib/features/visit_assistant) |
 | ☁️ Backend | [Cloud Functions](functions/src) · [Administrative scripts](functions/scripts) |
-| 🧪 Verification | [Flutter tests](test/features) · [Backend tests](test/backend) |
+| 🧪 Verification | [Flutter tests](test/features) · [Asset checks](test/core/medico_assets_test.dart) · [Backend tests](test/backend) |
 
 <a id="tests"></a>
 

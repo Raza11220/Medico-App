@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/doctor_portrait.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/appointments/screens/appointment_details_screen.dart';
 import 'package:medico/features/chat/screens/appointment_chat_screen.dart';
 import 'package:medico/features/doctor_directory/screens/doctor_search_screen.dart';
@@ -254,29 +256,40 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           );
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Row(
           children: [
-            Text(
-              _readText(doctor, 'name', 'Doctor'),
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.navy,
+            DoctorAvatar(
+              demo: doctor['isDemo'] == true,
+              photo: DoctorPhoto.visits,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _readText(doctor, 'name', 'Doctor'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _readText(doctor, 'specialty', 'Specialty not provided'),
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                  if (doctor['isDemo'] == true) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Demo booking · No real consultation',
+                      style: TextStyle(fontSize: 12, color: AppColors.teal),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              _readText(doctor, 'specialty', 'Specialty not provided'),
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            if (doctor['isDemo'] == true) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Demo booking · No real consultation',
-                style: TextStyle(fontSize: 12, color: AppColors.teal),
-              ),
-            ],
           ],
         );
       },
@@ -403,22 +416,12 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               context,
               MaterialPageRoute(builder: (_) => AppointmentDetailsScreen(id)),
             ),
-            icon: const Icon(Icons.event_note),
+            icon: const MedicoIcon(MedicoGlyph.file),
             label: const Text('Visit details'),
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const CircleAvatar(
-                backgroundColor: Color(0xFFE1F5F4),
-                child: Icon(
-                  Icons.medical_services_outlined,
-                  color: AppColors.teal,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: _doctorHeading(doctorId)),
-            ],
+            children: [Expanded(child: _doctorHeading(doctorId))],
           ),
           const SizedBox(height: 16),
           _statusBadge(status),
@@ -450,7 +453,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
                   ),
                 );
               },
-              icon: const Icon(Icons.chat_bubble_outline),
+              icon: const MedicoIcon(MedicoGlyph.chat, color: AppColors.teal),
               label: Text(
                 status == 'completed' ? 'View chat' : 'Chat with doctor',
               ),
@@ -466,7 +469,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
                   ),
                 );
               },
-              icon: const Icon(Icons.video_call_outlined),
+              icon: const MedicoIcon(MedicoGlyph.videoWhite),
               label: const Text('Join video call'),
             ),
           ],

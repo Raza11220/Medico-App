@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/auth/screens/auth_screen.dart';
 import 'package:medico/features/auth/screens/create_account_screen.dart';
 
@@ -70,11 +71,7 @@ class WelcomeScreen extends StatelessWidget {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.favorite_outline,
-                                color: AppColors.teal,
-                                size: 18,
-                              ),
+                              MedicoIcon(MedicoGlyph.heart, size: 18),
                               SizedBox(width: 8),
                               Flexible(
                                 child: Text(
@@ -94,7 +91,7 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 28),
 
                   const Text(
-                    'Your health.\nCloser to care.',
+                    'Better care,\ncloser to you.',
                     style: TextStyle(
                       fontSize: 34,
                       height: 1.15,
@@ -194,7 +191,17 @@ class _FeatureChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: AppColors.teal),
+          switch (icon) {
+            Icons.videocam_outlined => const MedicoIcon(
+              MedicoGlyph.video,
+              size: 18,
+            ),
+            Icons.folder_outlined => const MedicoIcon(
+              MedicoGlyph.file,
+              size: 18,
+            ),
+            _ => Icon(icon, size: 18, color: AppColors.teal),
+          },
           const SizedBox(width: 8),
           Text(
             label,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/services/session_service.dart';
 import 'package:medico/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:medico/features/auth/screens/splash_screen.dart';
 import 'package:medico/features/auth/screens/welcome_screen.dart';
 import 'package:medico/features/doctor/screens/doctor_dashboard_screen.dart';
 import 'package:medico/features/patient/screens/patient_home_screen.dart';
@@ -38,9 +39,7 @@ class _AuthGateState extends State<AuthGate> {
         }
 
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const SplashScreen();
         }
 
         final user = snapshot.data;
@@ -76,9 +75,7 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
             if (!status.hasData) {
-              return const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              );
+              return const SplashScreen();
             }
             return FutureBuilder<IdTokenResult>(
               future: user.getIdTokenResult(),
@@ -94,9 +91,7 @@ class _AuthGateState extends State<AuthGate> {
                   );
                 }
                 if (!token.hasData) {
-                  return const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
-                  );
+                  return const SplashScreen();
                 }
                 if (token.data!.claims?['admin'] == true) {
                   return const AdminDashboardScreen();
@@ -198,9 +193,7 @@ class _AccountRouterState extends State<_AccountRouter> {
         }
 
         if (!snapshot.hasData) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const SplashScreen();
         }
 
         final doctors = snapshot.data!.docs;

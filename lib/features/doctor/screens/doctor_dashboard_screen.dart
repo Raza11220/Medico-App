@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:medico/core/services/session_service.dart';
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/utils/navigation.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/doctor/screens/appointment_requests_screen.dart';
 import 'package:medico/features/doctor/screens/doctor_availability_screen.dart';
 import 'package:medico/features/doctor/screens/doctor_settings_screen.dart';
@@ -44,7 +45,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           ),
           IconButton(
             tooltip: 'My availability',
-            icon: const Icon(Icons.calendar_month_outlined),
+            icon: const MedicoIcon(MedicoGlyph.calendarMuted),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(

@@ -4,6 +4,7 @@ import 'package:medico/core/services/firestore_service.dart';
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/utils/date_format.dart';
 import 'package:medico/core/utils/navigation.dart';
+import 'package:medico/core/widgets/doctor_portrait.dart';
 import 'package:medico/core/widgets/firestore_document.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 import 'package:medico/features/video_call/screens/video_call_screen.dart';
@@ -24,6 +25,27 @@ class VideoLobbyScreen extends StatelessWidget {
       (d) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (d['doctorId'] is String)
+            FirestoreDocument(
+              db.collection('doctors').doc(d['doctorId']),
+              (doctor) => doctor['isDemo'] == true
+                  ? const Column(
+                      children: [
+                        Text('Demo preview'),
+                        SizedBox(height: 8),
+                        SizedBox(
+                          height: 240,
+                          child: FittedBox(
+                            child: DoctorAvatar(
+                              demo: true,
+                              photo: DoctorPhoto.consultation,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
           Text(
             formatVisitTime(context, d['startAt']),
             style: Theme.of(context).textTheme.titleLarge,

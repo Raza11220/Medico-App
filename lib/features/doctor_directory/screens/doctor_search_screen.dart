@@ -2,12 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/doctor_portrait.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/doctor_directory/screens/doctor_profile_screen.dart';
 import 'package:medico/features/doctor_directory/screens/search_filters_screen.dart';
 import 'package:medico/features/doctor_directory/utils/doctor_fields.dart';
 
 class DoctorSearchScreen extends StatefulWidget {
-  const DoctorSearchScreen({super.key});
+  const DoctorSearchScreen({super.key, this.initialQuery = ''});
+  final String initialQuery;
 
   @override
   State<DoctorSearchScreen> createState() => _DoctorSearchScreenState();
@@ -25,6 +28,8 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
   @override
   void initState() {
     super.initState();
+    _query = widget.initialQuery.toLowerCase();
+    _searchController.text = widget.initialQuery;
     _loadDoctors();
   }
 
@@ -81,7 +86,7 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                     },
                     decoration: InputDecoration(
                       hintText: 'Search name or specialty',
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const MedicoIcon(MedicoGlyph.search),
                       filled: true,
                       fillColor: AppColors.white,
                       border: OutlineInputBorder(
@@ -213,12 +218,9 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                             ),
                             child: ListTile(
                               contentPadding: const EdgeInsets.all(16),
-                              leading: const CircleAvatar(
-                                backgroundColor: Color(0xFFE1F5F4),
-                                child: Icon(
-                                  Icons.medical_services_outlined,
-                                  color: AppColors.teal,
-                                ),
+                              leading: DoctorAvatar(
+                                demo: data['isDemo'] == true,
+                                photo: DoctorPhoto.directory,
                               ),
                               title: Text(
                                 doctorText(data, 'name'),
