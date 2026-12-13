@@ -1,34 +1,28 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'firebase_options.dart';
-import 'core/theme/app_theme.dart';
-import 'features/auth/auth_gate.dart';
+import 'package:medico/core/theme/app_theme.dart';
+import 'package:medico/features/auth/widgets/auth_gate.dart';
+import 'package:medico/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  if (kDebugMode) {
-    FirebaseFunctions.instanceFor(
-      region: 'us-central1',
-    ).useFunctionsEmulator(
-      '127.0.0.1',
-      5001,
-      automaticHostMapping: false,
-    );
+  const host = String.fromEnvironment('FUNCTIONS_HOST');
+  if (kDebugMode && host.isNotEmpty) {
+    FirebaseFunctions.instanceFor(region: 'us-central1')
+        .useFunctionsEmulator(host, 5001, automaticHostMapping: false);
   }
 
-  runApp(const MyApp());
+  runApp(const MedicoApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MedicoApp extends StatelessWidget {
+  const MedicoApp({super.key});
 
   @override
   Widget build(BuildContext context) {

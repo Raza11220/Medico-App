@@ -1,0 +1,321 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function signed() {
+      return request.auth != null;
+    }
+
+    function admin() {
+      return signed() && request.auth.token.get('admin', false) == true;
+    }
+
+    function active() {
+      return signed() && !exists(/databases/$(database)/documents/suspended/$(uid()));
+    }
+
+    function mine(id) {
+      return active() && uid() == id;
+    }
+
+    function docPath(group, id) {
+      return /databases/$(database)/documents/$(group)/$(id);
+    }
+
+    function doctor(id) {
+      return get(docPath('doctors', id)).data;
+    }
+
+    function owns(id) {
+      return active() && doctor(id).userId == uid();
+    }
+
+    function approved(id) {
+      return doctor(id).isPublished == true
+        && !exists(/databases/$(database)/documents/suspended/$(doctor(id).userId));
+    }
+
+    function participant(d) {
+      return active() && (d.patientId == uid() || owns(d.doctorId));
+    }
+
+    function next() {
+      return request.resource.data;
+    }
+
+    function changed(fields) {
+      return next().diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function text(s, n) {
+      return s is string && s.size() > 0 && s.size() <= n;
+    }
+
+    function idOk(id) {
+      return id is string && id.matches('[a-zA-Z0-9_-]{1,128}');
+    }
+
+    match /suspended/{id} {
+      allow get: if signed() && uid() == id || admin();
+      allow list, create, delete: if admin();
+    }
+
+    match /users/{id} {
+      allow get: if mine(id) || admin();
+      allow list: if admin();
+      allow create: if mine(id)
+        && next().keys().hasOnly(['name', 'createdAt', 'updatedAt'])
+        && text(next().name, 100)
+        && next().createdAt == request.time
+        && next().updatedAt == request.time;
+      allow update: if mine(id)
+        && changed(['name', 'updatedAt'])
+        && text(next().name, 100)
+        && next().updatedAt == request.time;
+
+      match /devices/{device} {
+        allow read, delete: if mine(id);
+        allow create, update: if mine(id)
+          && next().keys().hasOnly(['token'])
+          && text(next().token, 4096);
+      }
+
+      match /notifications/{notice} {
+        allow read, delete: if mine(id);
+        allow update: if mine(id) && changed(['read']) && next().read == true;
+      }
+
+      match /records/{record} {
+        allow read, delete: if mine(id);
+        allow create: if mine(id)
+          && next().keys().hasOnly(['title', 'notes', 'image', 'createdAt'])
+          && text(next().title, 100)
+          && next().notes is string
+          && next().notes.size() <= 5000
+          && next().image is bool
+          && next().createdAt == request.time;
+      }
+    }
+
+    match /profiles/{id} {
+      allow get: if mine(id);
+      allow create, update: if mine(id)
+        && next().keys().hasOnly([
+          'name', 'email', 'role', 'dob',
+          'gender', 'allergies', 'specialty', 'registration',
+          'qualifications', 'createdAt', 'updatedAt'
+        ])
+        && text(next().name, 100) && next().email == request.auth.token.email
+        && next().role in ['Patient', 'Doctor'] && next().gender in ['Male', 'Female', 'Other']
+        && next().dob is string
+        && next().dob.size() <= 100
+        && next().allergies is string
+        && next().allergies.size() <= 10000
+        && next().specialty is string
+        && next().specialty.size() <= 200
+        && next().registration is string
+        && next().registration.size() <= 200
+        && next().qualifications is string
+        && next().qualifications.size() <= 2000
+        && next().updatedAt == request.time
+        && (resource == null
+          ? next().createdAt == request.time
+          : changed([
+            'name', 'dob', 'gender', 'allergies',
+            'specialty', 'registration', 'qualifications', 'updatedAt'
+          ]));
+    }
+
+    match /doctorApplications/{id} {
+      allow get: if mine(id) || admin();
+      allow list: if admin();
+      allow create, update: if mine(id)
+        && (resource == null || resource.data.status in ['pending', 'rejected'])
+        && next().keys().hasOnly([
+          'name', 'registration', 'specialty', 'qualification',
+          'status', 'updatedAt'
+        ])
+        && text(next().name, 100)
+        && text(next().registration, 200)
+        && text(next().specialty, 150)
+        && text(next().qualification, 500)
+        && next().status == 'pending' && next().updatedAt == request.time;
+      allow update: if admin()
+        && changed(['status', 'updatedAt'])
+        && next().status in ['approved', 'rejected'];
+    }
+
+    match /doctors/{id} {
+      allow read: if admin() || active()
+        && (resource.data.isPublished == true || resource.data.userId == uid());
+      allow create, update: if admin();
+      allow update: if owns(id)
+        && changed(['about', 'consultationFee', 'experienceYears', 'currency'])
+        && next().about is string
+        && next().about.size() <= 2000
+        && next().currency == 'PKR'
+        && next().consultationFee is int
+        && next().consultationFee >= 0
+        && next().consultationFee <= 1000000
+        && next().experienceYears is int
+        && next().experienceYears >= 0
+        && next().experienceYears <= 90;
+
+      match /slots/{slot} {
+        function reserve() {
+          let a = next().appointmentId;
+          let b = getAfter(docPath('appointments', a)).data;
+          return idOk(a)
+            && resource.data.status == 'available'
+            && next().status == 'reserved'
+            && !exists(docPath('appointments', a))
+            && b.patientId == uid()
+            && b.doctorId == id
+            && b.slotId == slot;
+        }
+
+        function release() {
+          let a = resource.data.appointmentId;
+          let b = getAfter(docPath('appointments', a)).data;
+          return resource.data.status == 'reserved'
+            && next().status == 'available'
+            && !('appointmentId' in next())
+            && b.doctorId == id
+            && b.slotId == slot
+            && b.status in ['cancelled', 'rejected']
+            && (participant(b) || admin());
+        }
+
+        allow read: if admin() || active() && (doctor(id).isPublished == true || owns(id));
+        allow get: if active()
+          && resource.data.status == 'reserved'
+          && get(docPath('appointments', resource.data.appointmentId)).data.patientId == uid();
+        allow create: if owns(id)
+          && approved(id)
+          && next().keys().hasOnly(['startAt', 'endAt', 'status'])
+          && next().status == 'available'
+          && next().startAt > request.time
+          && next().startAt.toMillis() % 1800000 == 0
+          && slot == 'slot_' + string(next().startAt.toMillis())
+          && next().endAt == next().startAt + duration.value(30, 'm');
+        allow delete: if owns(id) && resource.data.status == 'available';
+        allow update: if active()
+          && changed(['status', 'appointmentId'])
+          && (next().status == 'reserved' ? reserve() : release());
+      }
+    }
+
+    match /appointments/{id} {
+      function slotPath(b) {
+        return /databases/$(database)/documents/doctors/$(b.doctorId)/slots/$(b.slotId);
+      }
+
+      function validBooking(b) {
+        let s = get(slotPath(b)).data;
+        let t = getAfter(slotPath(b)).data;
+        return b.keys().hasOnly([
+          'doctorId', 'patientId', 'patientName', 'slotId',
+          'startAt', 'endAt', 'status', 'createdAt',
+          'fee', 'currency'
+        ])
+          && b.patientId == uid()
+          && b.patientName == get(docPath('users', uid())).data.name
+          && b.createdAt == request.time
+          && b.status == 'requested'
+          && approved(b.doctorId)
+          && doctor(b.doctorId).userId != uid()
+          && b.fee == doctor(b.doctorId).get('consultationFee', 0)
+          && b.currency == doctor(b.doctorId).get('currency', 'PKR')
+          && s.status == 'available'
+          && b.startAt == s.startAt
+          && b.startAt > request.time
+          && b.endAt == s.endAt
+          && t.status == 'reserved'
+          && t.appointmentId == id;
+      }
+
+      function doctorDecision(visit, status) {
+        return owns(visit.doctorId) && (
+          (visit.status == 'requested' && status == 'rejected')
+          || (visit.status == 'requested'
+            && status == 'confirmed'
+            && visit.startAt > request.time
+            && approved(visit.doctorId))
+          || (visit.status == 'confirmed'
+            && status == 'completed'
+            && visit.startAt <= request.time
+            && approved(visit.doctorId)
+            && getAfter(docPath('prescriptions', id)).data.patientId == visit.patientId)
+        );
+      }
+
+      function transition(visit) {
+        let status = next().status;
+        let releasing = status in ['cancelled', 'rejected'];
+        let cancelling = status == 'cancelled'
+          && visit.status in ['requested', 'confirmed']
+          && visit.startAt > request.time;
+        return changed(['status', 'updatedAt'])
+          && next().updatedAt == request.time
+          && (cancelling || doctorDecision(visit, status))
+          && (!releasing || (
+            get(slotPath(visit)).data.appointmentId == id
+            && getAfter(slotPath(visit)).data.status == 'available'
+          ));
+      }
+
+      allow read: if admin() || participant(resource.data);
+      allow create: if active()
+        && idOk(next().doctorId)
+        && idOk(next().slotId)
+        && validBooking(next());
+      allow update: if (participant(resource.data) || (admin() && next().status == 'cancelled'))
+        && transition(resource.data);
+
+      match /messages/{msg} {
+        function appointment() {
+          return get(docPath('appointments', id)).data;
+        }
+
+        allow read: if participant(appointment())
+          && appointment().status in ['confirmed', 'completed'];
+        allow update: if participant(appointment())
+          && appointment().status in ['confirmed', 'completed']
+          && resource.data.senderId != uid()
+          && !('readAt' in resource.data)
+          && changed(['readAt'])
+          && next().readAt == request.time;
+        allow create: if participant(appointment())
+          && appointment().status == 'confirmed'
+          && next().keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && next().senderId == uid()
+          && text(next().text, 2000)
+          && next().createdAt == request.time;
+      }
+    }
+
+    match /prescriptions/{id} {
+      function booking() {
+        return get(docPath('appointments', id)).data;
+      }
+
+      allow read: if participant(resource.data);
+      allow create: if owns(booking().doctorId)
+        && approved(booking().doctorId)
+        && booking().status == 'confirmed'
+        && booking().startAt <= request.time
+        && next().keys().hasOnly(['doctorId', 'patientId', 'summary', 'prescription', 'createdAt'])
+        && next().patientId == booking().patientId
+        && next().doctorId == booking().doctorId
+        && text(next().summary, 4000)
+        && next().prescription is string
+        && next().prescription.size() <= 4000
+        && next().createdAt == request.time
+        && getAfter(docPath('appointments', id)).data.status == 'completed';
+    }
+  }
+}

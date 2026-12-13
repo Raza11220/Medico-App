@@ -11,13 +11,19 @@ dependencies:
   flutter:
     sdk: flutter
 
-  cupertino_icons: ^1.0.8
-  firebase_core: ^4.15.0
-  firebase_auth: ^6.7.0
-  cloud_firestore: ^6.10.0
+  flutter_svg: ^2.5.1
+  material_ui: ^1.12.0
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
   agora_rtc_engine: ^6.6.4
   permission_handler: ^13.0.2
-  cloud_functions: ^6.5.0
+  firebase_messaging: ^17.1.0
+  firebase_storage: ^14.1.0
+  image_picker: ^1.2.4
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  cloud_functions: ^7.1.0
 
 dev_dependencies:
   flutter_test:
@@ -29,4 +35,5 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/icons/
     - assets/images/

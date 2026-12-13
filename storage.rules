@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function ownsFiles(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && !firestore.exists(/databases/(default)/documents/suspended/$(uid));
+    }
+
+    function validImage(maxBytes) {
+      return request.resource.size < maxBytes
+        && request.resource.contentType.matches('image/(jpeg|png)');
+    }
+
+    match /avatars/{uid} {
+      allow read, delete: if ownsFiles(uid);
+      allow create, update: if ownsFiles(uid) && validImage(2 * 1024 * 1024);
+    }
+
+    match /records/{uid}/{id} {
+      allow read, delete: if ownsFiles(uid);
+      allow create: if ownsFiles(uid) && validImage(8 * 1024 * 1024);
+    }
+  }
+}
