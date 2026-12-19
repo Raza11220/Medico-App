@@ -9,42 +9,56 @@
 </p>
 
 <p align="center">
-  <strong>Flutter</strong> &nbsp; · &nbsp; Dart &nbsp; · &nbsp; Firebase &nbsp; · &nbsp; Agora &nbsp; · &nbsp; OpenAI
+  <strong>Flutter</strong>   ·   Dart   ·   Firebase   ·   Agora   ·   OpenAI
 </p>
 
 <p align="center">
-  <a href="#screens">Screens</a> &nbsp; / &nbsp;
-  <a href="#features">Features</a> &nbsp; / &nbsp;
-  <a href="#quick-start">Quick start</a> &nbsp; / &nbsp;
-  <a href="#firebase">Firebase</a> &nbsp; / &nbsp;
-  <a href="#structure">Codebase</a> &nbsp; / &nbsp;
-  <a href="#tests">Tests</a> &nbsp; / &nbsp;
-  <a href="#deploy">Deploy</a>
+  <a href="#screens">Screens</a>   /  
+  <a href="#features">Features</a>   /  
+  <a href="#quick-start">Quick start</a>   /  
+  <a href="#firebase">Firebase</a>   /  
+  <a href="#structure">Codebase</a>   /  
+  <a href="#tests">Tests</a>   /  
+  <a href="#deploy">Deploy</a> &nbsp; / &nbsp;
+  <a href="#diagrams">Diagrams</a>
 </p>
 
 ## Android release · 1.0.0+1
 
 The signed ARM64 APK was installed on a Redmi 23053RN02A. Its SHA-256 matched the local release file and Android reported Medico in the foreground. This verifies installation and launch. The [device checklist](#device-checks) covers the consultation flow.
 
-| Build | Details |
-| --- | --- |
-| Package | `com.medico.medico` |
-| Android | Minimum API 24 · Target API 36 |
-| ARM64 release | 209.7 MB · [Build and install](#android-release) |
-| Backend | Firebase Authentication, Firestore, Cloud Functions and FCM |
+| Build             | Details                                                            |
+| ----------------- | ------------------------------------------------------------------ |
+| Package           | `com.medico.medico`                                              |
+| Android           | Minimum API 24 · Target API 36                                    |
+| ARM64 release     | 209.7 MB · [Build and install](#android-release)                   |
+| Backend           | Firebase Authentication, Firestore, Cloud Functions and FCM        |
 | External services | Agora video tokens and OpenAI require configured backend functions |
 
 Use fictional patient records and separate patient, doctor and administrator accounts for demonstrations. A successful install alone cannot verify live calls, push delivery or cloud AI.
 
 ### Verification for this release
 
-| Check | Result |
+| Check                   | Result                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| Flutter                 | 56 tests passed, including rescheduling and symptom editing on a 320 × 640 screen          |
+| Node.js                 | 11 backend and notification worker tests passed                                             |
+| Firestore emulator      | Passed profile isolation, doctor verification, booking, confirmation, chat and cancellation |
+| Additional rules checks | 14 private photo, 11 complaint and 8 credential checks passed                               |
+| Live services           | Two-device calls, phone push delivery and cloud AI still need a live release test           |
+
+<a id="diagrams"></a>
+
+## System design
+
+These diagrams follow the Android v1.0.0 implementation at commit `d16ee7f`. Open the [nine-page PDF](docs/diagrams/Medico-Diagrams.pdf) for printing or edit the [draw.io source](docs/diagrams/Medico-Diagrams.drawio) in diagrams.net.
+
+| View | Diagrams |
 | --- | --- |
-| Flutter | 56 tests passed, including rescheduling and symptom editing on a 320 × 640 screen |
-| Node.js | 11 backend and notification worker tests passed |
-| Firestore emulator | Passed profile isolation, doctor verification, booking, confirmation, chat and cancellation |
-| Additional rules checks | 14 private photo, 11 complaint and 8 credential checks passed |
-| Live services | Two-device calls, phone push delivery and cloud AI still need a live release test |
+| Architecture | [Android, Firebase and external services](docs/diagrams/01-Architecture.png) |
+| UML | [Use cases](docs/diagrams/02-Use-cases.png) · [Booking classes](docs/diagrams/03-Classes.png) · [Booking sequence](docs/diagrams/04-Sequence.png) · [Appointment states](docs/diagrams/05-State.png) |
+| Firestore ERD | [Consultations](docs/diagrams/06-Clinical-ERD.png) · [Accounts and private records](docs/diagrams/07-Account-ERD.png) |
+| Data flow | [Level 0 context](docs/diagrams/08-Context-DFD.png) · [Level 1 processes](docs/diagrams/09-Process-DFD.png) |
 
 <a id="screens"></a>
 
@@ -70,42 +84,42 @@ The images above are rendered from the Flutter screens. The doctor profile uses 
 
 The table links each design to its main screen. Registration, booking and video calls also use additional steps. The [SVG icons](assets/icons) and [images](assets/images) ship with the app. Sample portraits appear only on demo doctor profiles and their related visits.
 
-| Frame | Design | Flutter entry point |
-| --- | --- | --- |
-| 01 | Splash | [splash_screen.dart](lib/features/auth/screens/splash_screen.dart) |
-| 02 | Welcome | [welcome_screen.dart](lib/features/auth/screens/welcome_screen.dart) |
-| 03 | Sign in | [auth_screen.dart](lib/features/auth/screens/auth_screen.dart) |
-| 04 | Create account | [create_account_screen.dart](lib/features/auth/screens/create_account_screen.dart) |
-| 05 | Patient profile | [edit_patient_profile_screen.dart](lib/features/patient/screens/edit_patient_profile_screen.dart) |
-| 06 | Home | [patient_home_screen.dart](lib/features/patient/screens/patient_home_screen.dart) |
-| 07 | Symptom checker | [visit_assistant_screen.dart](lib/features/visit_assistant/screens/visit_assistant_screen.dart) |
-| 08 | AI guidance | [guidance_screen.dart](lib/features/visit_assistant/screens/guidance_screen.dart) |
-| 09 | Find doctors | [doctor_search_screen.dart](lib/features/doctor_directory/screens/doctor_search_screen.dart) |
-| 10 | Doctor profile | [doctor_profile_screen.dart](lib/features/doctor_directory/screens/doctor_profile_screen.dart) |
-| 11 | Book appointment | [choose_date_screen.dart](lib/features/appointments/screens/choose_date_screen.dart) |
-| 12 | Appointment details | [appointment_details_screen.dart](lib/features/appointments/screens/appointment_details_screen.dart) |
-| 13 | Health records | [medical_records_screen.dart](lib/features/records/screens/medical_records_screen.dart) |
-| 14 | My appointments | [my_appointments_screen.dart](lib/features/patient/screens/my_appointments_screen.dart) |
-| 15 | Video consultation | [video_call_screen.dart](lib/features/video_call/screens/video_call_screen.dart) |
-| 16 | Doctor chat | [appointment_chat_screen.dart](lib/features/chat/screens/appointment_chat_screen.dart) |
-| 17 | E-prescription | [consultation_summary_screen.dart](lib/features/records/screens/consultation_summary_screen.dart) |
-| 18 | Reset password | [reset_password_screen.dart](lib/features/auth/screens/reset_password_screen.dart) |
-| 19 | Notifications | [notifications_screen.dart](lib/features/notifications/screens/notifications_screen.dart) |
-| 20 | Profile & settings | [patient_profile_screen.dart](lib/features/patient/screens/patient_profile_screen.dart) |
-| 21 | Help & complaints | [help_screen.dart](lib/features/support/screens/help_screen.dart) |
-| 22 | Doctor verification | [doctor_application_screen.dart](lib/features/doctor/screens/doctor_application_screen.dart) |
-| 23 | Doctor dashboard | [doctor_dashboard_screen.dart](lib/features/doctor/screens/doctor_dashboard_screen.dart) |
-| 24 | Manage availability | [doctor_availability_screen.dart](lib/features/doctor/screens/doctor_availability_screen.dart) |
-| 25 | Appointment requests | [appointment_requests_screen.dart](lib/features/doctor/screens/appointment_requests_screen.dart) |
-| 26 | Patient medical history | [patient_history_screen.dart](lib/features/doctor/screens/patient_history_screen.dart) |
-| 27 | Write e-prescription | [complete_visit_screen.dart](lib/features/doctor/screens/complete_visit_screen.dart) |
-| 28 | Admin dashboard | [admin_dashboard_screen.dart](lib/features/admin/screens/admin_dashboard_screen.dart) |
-| 29 | Doctor verification | [doctor_management_screen.dart](lib/features/admin/screens/doctor_management_screen.dart) |
-| 30 | User management | [patient_management_screen.dart](lib/features/admin/screens/patient_management_screen.dart) |
-| 31 | Complaints management | [complaints_management_screen.dart](lib/features/admin/screens/complaints_management_screen.dart) |
-| 32 | Check a skin photo | [skin_photo_screen.dart](lib/features/visit_assistant/screens/skin_photo_screen.dart) |
-| 33 | Review your photo | [review_photo_screen.dart](lib/features/visit_assistant/screens/review_photo_screen.dart) |
-| 34 | Image assessment | [image_assessment_screen.dart](lib/features/visit_assistant/screens/image_assessment_screen.dart) |
+| Frame | Design                  | Flutter entry point                                                                                 |
+| ----- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| 01    | Splash                  | [splash_screen.dart](lib/features/auth/screens/splash_screen.dart)                                   |
+| 02    | Welcome                 | [welcome_screen.dart](lib/features/auth/screens/welcome_screen.dart)                                 |
+| 03    | Sign in                 | [auth_screen.dart](lib/features/auth/screens/auth_screen.dart)                                       |
+| 04    | Create account          | [create_account_screen.dart](lib/features/auth/screens/create_account_screen.dart)                   |
+| 05    | Patient profile         | [edit_patient_profile_screen.dart](lib/features/patient/screens/edit_patient_profile_screen.dart)    |
+| 06    | Home                    | [patient_home_screen.dart](lib/features/patient/screens/patient_home_screen.dart)                    |
+| 07    | Symptom checker         | [visit_assistant_screen.dart](lib/features/visit_assistant/screens/visit_assistant_screen.dart)      |
+| 08    | AI guidance             | [guidance_screen.dart](lib/features/visit_assistant/screens/guidance_screen.dart)                    |
+| 09    | Find doctors            | [doctor_search_screen.dart](lib/features/doctor_directory/screens/doctor_search_screen.dart)         |
+| 10    | Doctor profile          | [doctor_profile_screen.dart](lib/features/doctor_directory/screens/doctor_profile_screen.dart)       |
+| 11    | Book appointment        | [choose_date_screen.dart](lib/features/appointments/screens/choose_date_screen.dart)                 |
+| 12    | Appointment details     | [appointment_details_screen.dart](lib/features/appointments/screens/appointment_details_screen.dart) |
+| 13    | Health records          | [medical_records_screen.dart](lib/features/records/screens/medical_records_screen.dart)              |
+| 14    | My appointments         | [my_appointments_screen.dart](lib/features/patient/screens/my_appointments_screen.dart)              |
+| 15    | Video consultation      | [video_call_screen.dart](lib/features/video_call/screens/video_call_screen.dart)                     |
+| 16    | Doctor chat             | [appointment_chat_screen.dart](lib/features/chat/screens/appointment_chat_screen.dart)               |
+| 17    | E-prescription          | [consultation_summary_screen.dart](lib/features/records/screens/consultation_summary_screen.dart)    |
+| 18    | Reset password          | [reset_password_screen.dart](lib/features/auth/screens/reset_password_screen.dart)                   |
+| 19    | Notifications           | [notifications_screen.dart](lib/features/notifications/screens/notifications_screen.dart)            |
+| 20    | Profile & settings      | [patient_profile_screen.dart](lib/features/patient/screens/patient_profile_screen.dart)              |
+| 21    | Help & complaints       | [help_screen.dart](lib/features/support/screens/help_screen.dart)                                    |
+| 22    | Doctor verification     | [doctor_application_screen.dart](lib/features/doctor/screens/doctor_application_screen.dart)         |
+| 23    | Doctor dashboard        | [doctor_dashboard_screen.dart](lib/features/doctor/screens/doctor_dashboard_screen.dart)             |
+| 24    | Manage availability     | [doctor_availability_screen.dart](lib/features/doctor/screens/doctor_availability_screen.dart)       |
+| 25    | Appointment requests    | [appointment_requests_screen.dart](lib/features/doctor/screens/appointment_requests_screen.dart)     |
+| 26    | Patient medical history | [patient_history_screen.dart](lib/features/doctor/screens/patient_history_screen.dart)               |
+| 27    | Write e-prescription    | [complete_visit_screen.dart](lib/features/doctor/screens/complete_visit_screen.dart)                 |
+| 28    | Admin dashboard         | [admin_dashboard_screen.dart](lib/features/admin/screens/admin_dashboard_screen.dart)                |
+| 29    | Doctor verification     | [doctor_management_screen.dart](lib/features/admin/screens/doctor_management_screen.dart)            |
+| 30    | User management         | [patient_management_screen.dart](lib/features/admin/screens/patient_management_screen.dart)          |
+| 31    | Complaints management   | [complaints_management_screen.dart](lib/features/admin/screens/complaints_management_screen.dart)    |
+| 32    | Check a skin photo      | [skin_photo_screen.dart](lib/features/visit_assistant/screens/skin_photo_screen.dart)                |
+| 33    | Review your photo       | [review_photo_screen.dart](lib/features/visit_assistant/screens/review_photo_screen.dart)            |
+| 34    | Image assessment        | [image_assessment_screen.dart](lib/features/visit_assistant/screens/image_assessment_screen.dart)    |
 
 </details>
 
@@ -113,11 +127,11 @@ The table links each design to its main screen. Registration, booking and video 
 
 ## 🩺 What each person can do
 
-| Role | In the app |
-| --- | --- |
-| <img src="docs/assets/icons/person.svg" width="20" alt=""> **Patient** | Find a doctor by name, specialty or fee. Book or reschedule a visit, upload a report and save a consultation PDF. |
-| <img src="docs/assets/icons/heart.svg" width="20" alt=""> **Doctor** | Submit credentials, set fees and availability, respond to requests, and issue visit summaries with optional prescriptions. |
-| <img src="docs/assets/icons/shield.svg" width="20" alt=""> **Administrator** | Review applications, publish or hide listings, suspend or restore accounts, cancel upcoming appointments and respond to support requests. |
+| Role                     | In the app                                                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+|  **Patient**       | Find a doctor by name, specialty or fee. Book or reschedule a visit, upload a report and save a consultation PDF.                         |
+|  **Doctor**        | Submit credentials, set fees and availability, respond to requests, and issue visit summaries with optional prescriptions.                |
+|  **Administrator** | Review applications, publish or hide listings, suspend or restore accounts, cancel upcoming appointments and respond to support requests. |
 
 ### 💬 Help and complaints
 
@@ -125,8 +139,8 @@ Patients and doctors can open **Help & complaints** in their profile or settings
 
 ### From booking to follow-up
 
-| <img src="docs/assets/icons/calendar.svg" width="28" alt=""> Book | <img src="docs/assets/icons/video.svg" width="28" alt=""> Meet | <img src="docs/assets/icons/file.svg" width="28" alt=""> Follow up |
-| --- | --- | --- |
+|  Book                                                                                |  Meet                                                                                                                              |  Follow up                                                                                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Review the fee and request a time. The slot stays reserved while the doctor decides. | Once confirmed, both participants can chat. Video opens 10 minutes before the visit and closes 15 minutes after its scheduled end. | The doctor issues a summary. Chat becomes read-only, and the patient can print or save the PDF. |
 
 - **Visit assistant** prepares questions from notes and an optional photo after email verification and consent. The Android USB demo uses local Ollama. Standard builds use the configured cloud function.
@@ -140,11 +154,11 @@ Patients and doctors can open **Help & complaints** in their profile or settings
 > [!IMPORTANT]
 > This release targets Android. The local Firebase configuration points to `medico-34a64`. Use a separate development project and synthetic data for testing. Complete [Firebase setup](#firebase) before testing sign-in.
 
-| Component | Development environment |
-| --- | --- |
-| Mobile app | Flutter 3.50 · Dart 3.13.2 or later in the Dart 3 series · Android SDK 37 |
-| Cloud Functions | Node.js 24 · npm · Firebase CLI |
-| Firestore emulator | Java 21 or later |
+| Component          | Development environment                                                     |
+| ------------------ | --------------------------------------------------------------------------- |
+| Mobile app         | Flutter 3.50 · Dart 3.13.2 or later in the Dart 3 series · Android SDK 37 |
+| Cloud Functions    | Node.js 24 · npm · Firebase CLI                                           |
+| Firestore emulator | Java 21 or later                                                            |
 
 From the repository root, install the dependencies and launch the app.
 
@@ -170,11 +184,10 @@ Open the printed address in Edge or Chrome once Flutter finishes building. Allow
 
 ### Native builds
 
-| Target | Setup |
-| --- | --- |
-| Android | Run `flutter run -d DEVICE_ID`. For local Ollama testing use the USB script below. |
+| Target  | Setup                                                                                                                                                                                                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android | Run `flutter run -d DEVICE_ID`. For local Ollama testing use the USB script below.                                                                                                                                                                                                                          |
 | Windows | Install Visual Studio with Desktop development with C++ and the Windows SDK. Enable Developer Mode for plugin symlinks. Run `flutter doctor -v`, then `flutter run -d windows`. The desktop debug build uses local Ollama. Use the file picker for photos. Video and device push are disabled on desktop. |
-
 
 ### Private image testing
 
@@ -237,11 +250,11 @@ Run the isolated tests with `node --test functions/test/notification-worker.test
 <details>
 <summary><strong>🔑 Integration settings and secrets</strong></summary>
 
-| Service | Configuration |
-| --- | --- |
-| [Agora video](functions/src/video.js) | Match the Agora app ID to the certificate stored in `AGORA_APP_CERTIFICATE`. |
+| Service                                            | Configuration                                                                    |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Agora video](functions/src/video.js)               | Match the Agora app ID to the certificate stored in `AGORA_APP_CERTIFICATE`.   |
 | [Visit assistant](functions/src/visit-assistant.js) | Configure `OPENAI_API_KEY` on the backend. Optionally set `MEDICO_AI_MODEL`. |
-| [Notifications](functions/src/notifications.js) | Deploy the visit, message and application triggers and the scheduled reminder. |
+| [Notifications](functions/src/notifications.js)     | Deploy the visit, message and application triggers and the scheduled reminder.   |
 
 Keep local test secrets in the ignored `functions/.secret.local` file. Never commit private keys, signing credentials or patient data.
 
@@ -255,7 +268,6 @@ Keep local test secrets in the ignored `functions/.secret.local` file. Never com
    ```powershell
    node functions/scripts/grant-admin.js VERIFIED_UID --confirm
    ```
-
 2. **Doctor** — Apply at registration or from Profile. An administrator verifies the credentials before approving. Each listing needs a unique `userId`. Set a fee before adding availability. New listings start at PKR 0.
 3. **Patient** — Sign in with a separate account and request one of the doctor's available slots.
 
@@ -298,15 +310,15 @@ powershell -ExecutionPolicy Bypass -File .\tool\run_local_video.ps1 -Watch
 
 Each screen lives in its own `snake_case_screen.dart` file under `lib/features/<feature>/screens/`. Shared widgets and services live in [lib/core](lib/core). Start with [main.dart](lib/main.dart) and [AuthGate](lib/features/auth/widgets/auth_gate.dart) to follow the sign-in flow.
 
-| Area | Source |
-| --- | --- |
-| 🔐 Accounts | [Authentication](lib/features/auth) · [Patient profile](lib/features/patient) |
-| 📅 Scheduling | [Doctor directory](lib/features/doctor_directory) · [Booking screens](lib/features/appointments/screens) · [Appointment transactions](lib/features/appointments/services/appointment_service.dart) |
-| 🏥 Clinic | [Doctor dashboard](lib/features/doctor) · [Administration](lib/features/admin) |
-| 💬 Consultations | [Chat](lib/features/chat) · [Video lobby and calls](lib/features/video_call) |
-| 📋 Patient tools | [Records](lib/features/records) · [Notifications](lib/features/notifications) · [Visit assistant](lib/features/visit_assistant) |
-| ☁️ Backend | [Cloud Functions](functions/src) · [Administrative scripts](functions/scripts) |
-| 🧪 Verification | [Flutter tests](test/features) · [Asset checks](test/core/medico_assets_test.dart) · [Backend tests](test/backend) |
+| Area             | Source                                                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🔐 Accounts      | [Authentication](lib/features/auth) · [Patient profile](lib/features/patient)                                                                                                                      |
+| 📅 Scheduling    | [Doctor directory](lib/features/doctor_directory) · [Booking screens](lib/features/appointments/screens) · [Appointment transactions](lib/features/appointments/services/appointment_service.dart) |
+| 🏥 Clinic        | [Doctor dashboard](lib/features/doctor) · [Administration](lib/features/admin)                                                                                                                     |
+| 💬 Consultations | [Chat](lib/features/chat) · [Video lobby and calls](lib/features/video_call)                                                                                                                       |
+| 📋 Patient tools | [Records](lib/features/records) · [Notifications](lib/features/notifications) · [Visit assistant](lib/features/visit_assistant)                                                                    |
+| ☁️ Backend     | [Cloud Functions](functions/src) · [Administrative scripts](functions/scripts)                                                                                                                     |
+| 🧪 Verification  | [Flutter tests](test/features) · [Asset checks](test/core/medico_assets_test.dart) · [Backend tests](test/backend)                                                                                 |
 
 <a id="tests"></a>
 
@@ -335,7 +347,6 @@ The [Firestore integration script](test/backend/firestore.integration.mjs) accep
 - [ ] Confirm that unrelated accounts cannot open private records or messages. Test notification delivery and account suspension.
 - [ ] With test data and consent, try the visit assistant with notes and a synthetic image. Verify the release uses the deployed function.
 - [ ] Submit a support request, reply as administrator and verify the response from the original account.
-
 
 <a id="deploy"></a>
 
@@ -382,13 +393,13 @@ Connect one unlocked phone with USB debugging authorized. The [installer](tool/i
 powershell -ExecutionPolicy Bypass -File .\tool\install_android.ps1
 ```
 
-| Symptom | Action |
-| --- | --- |
-| ADB missing from PATH | Check `sdk.dir` in `android/local.properties` and install Android SDK Platform-Tools. |
-| Multiple phones | Append `-DeviceId SERIAL` using the serial from `flutter devices`. |
-| `INSTALL_FAILED_USER_RESTRICTED` | Approve the phone prompt or use the manual copy below. |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Use the original signing key. Removing an older debug build erases its local data. |
-| Architecture mismatch | Rebuild without `-Arm64Only`. |
+| Symptom                                | Action                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| ADB missing from PATH                  | Check `sdk.dir` in `android/local.properties` and install Android SDK Platform-Tools. |
+| Multiple phones                        | Append `-DeviceId SERIAL` using the serial from `flutter devices`.                    |
+| `INSTALL_FAILED_USER_RESTRICTED`     | Approve the phone prompt or use the manual copy below.                                    |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Use the original signing key. Removing an older debug build erases its local data.        |
+| Architecture mismatch                  | Rebuild without `-Arm64Only`.                                                           |
 
 For a manual install, run the first command, tap the copied APK in **Files → Downloads**, then run the second command. Verification expects the standalone release APK from this build.
 
