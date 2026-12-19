@@ -28,7 +28,7 @@ class BookingSummaryScreen extends StatelessWidget {
       null,
     ),
     Text(
-      'Consultation fee · $currency $fee',
+      'Consultation fee \u2022 $currency $fee',
       style: Theme.of(context).textTheme.titleLarge,
     ),
     if (reschedule)

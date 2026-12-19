@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/services/firestore_service.dart';
@@ -6,8 +7,15 @@ import 'package:medico/core/widgets/async_button.dart';
 import 'package:medico/core/widgets/firestore_list.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 
-class DoctorManagementScreen extends StatelessWidget {
+class DoctorManagementScreen extends StatefulWidget {
   const DoctorManagementScreen({super.key});
+  @override
+  State<DoctorManagementScreen> createState() => _DoctorManagementScreenState();
+}
+
+class _DoctorManagementScreenState extends State<DoctorManagementScreen> {
+  String filter = 'pending';
+
   Future<void> decide(FirestoreRow d, bool approve) async {
     final data = d.data();
     final existing = await db
@@ -49,13 +57,24 @@ class DoctorManagementScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ScreenLayout('Doctor management', [
+  Widget build(BuildContext context) => ScreenLayout('Doctor verification', [
     const Text(
       'Verify professional credentials with the issuing authority before approving.',
     ),
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final value in const ['pending', 'approved', 'rejected'])
+          ChoiceChip(
+            label: Text(value[0].toUpperCase() + value.substring(1)),
+            selected: filter == value,
+            onSelected: (_) => setState(() => filter = value),
+          ),
+      ],
+    ),
     FirestoreList(
-      db.collection('doctorApplications').where('status', isEqualTo: 'pending'),
-      'No applications waiting.',
+      db.collection('doctorApplications').where('status', isEqualTo: filter),
+      'No matching applications.',
       (d) {
         final a = d.data();
         return Card(
@@ -67,32 +86,55 @@ class DoctorManagementScreen extends StatelessWidget {
                 SelectableText(
                   "${a['name']} · ${a['specialty']}\n${a['qualification']}\nRegistration ${a['registration']}",
                 ),
-                AsyncButton('Approve and publish', () async {
-                  if (await confirmAction(
-                    context,
-                    'Publish doctor?',
-                    'Confirm that you verified these credentials.',
-                  )) {
-                    await decide(d, true);
-                  }
-                }),
-                AsyncButton('Reject application', () async {
-                  if (await confirmAction(
-                    context,
-                    'Reject application?',
-                    'They may submit again.',
-                  )) {
-                    await decide(d, false);
-                  }
-                }),
+                for (final item in const [
+                  ('degreeImage', 'Medical degree'),
+                  ('certificateImage', 'Registration certificate'),
+                ])
+                  if (a[item.$1] is Blob)
+                    ExpansionTile(
+                      title: Text(item.$2),
+                      children: [
+                        InteractiveViewer(
+                          child: Image.memory(
+                            (a[item.$1] as Blob).bytes,
+                            cacheWidth: 1400,
+                            errorBuilder: (_, _, _) => const Text(
+                              'Unreadable image. Request a new copy.',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                if (a['status'] == 'pending') ...[
+                  AsyncButton('Approve and publish', () async {
+                    if (await confirmAction(
+                      context,
+                      'Publish doctor?',
+                      'Confirm that you verified these credentials.',
+                    )) {
+                      await decide(d, true);
+                    }
+                  }),
+                  AsyncButton('Reject application', () async {
+                    if (await confirmAction(
+                      context,
+                      'Reject application?',
+                      'They may submit again.',
+                    )) {
+                      await decide(d, false);
+                    }
+                  }),
+                ],
               ],
             ),
           ),
         );
       },
+      key: ValueKey(filter),
       sort: 'updatedAt',
     ),
     const Divider(),
+    const Text('Doctor listings'),
     FirestoreList(db.collection('doctors'), 'No listings.', (d) {
       final published = d.data()['isPublished'] == true;
       return SwitchListTile(

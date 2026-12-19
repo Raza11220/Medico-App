@@ -20,7 +20,20 @@ void main() {
     expect(find.text('Doctor'), findsOneWidget);
     await tester.tap(find.text('Doctor'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextFormField), findsNWidgets(3));
+    expect(find.byType(TextFormField), findsNWidgets(4));
+    await tester.enterText(
+      find.byKey(const ValueKey('password')),
+      'firstExample',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('confirmPassword')),
+      'secondExample',
+    );
+    final submit = find.widgetWithText(ElevatedButton, 'Create account');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match.'), findsOneWidget);
   });
   testWidgets('Password reset rejects invalid email locally', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: ResetPasswordScreen()));

@@ -1,12 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:medico/core/platform_support.dart';
 import 'package:medico/core/services/session_service.dart';
 import 'package:medico/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:medico/features/auth/screens/splash_screen.dart';
 import 'package:medico/features/auth/screens/welcome_screen.dart';
 import 'package:medico/features/doctor/screens/doctor_dashboard_screen.dart';
+import 'package:medico/features/notifications/widgets/foreground_alerts.dart';
 import 'package:medico/features/patient/screens/patient_home_screen.dart';
 
 class AuthGate extends StatefulWidget {
@@ -93,10 +96,15 @@ class _AuthGateState extends State<AuthGate> {
                 if (!token.hasData) {
                   return const SplashScreen();
                 }
-                if (token.data!.claims?['admin'] == true) {
-                  return const AdminDashboardScreen();
-                }
-                return _AccountRouter(key: ValueKey(user.uid), user: user);
+                return ForegroundAlerts(
+                  key: ValueKey(user.uid),
+                  messages: supportsDevicePush
+                      ? FirebaseMessaging.onMessage
+                      : const Stream<RemoteMessage>.empty(),
+                  child: token.data!.claims?['admin'] == true
+                      ? const AdminDashboardScreen()
+                      : _AccountRouter(user: user),
+                );
               },
             );
           },
@@ -107,7 +115,7 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class _AccountRouter extends StatefulWidget {
-  const _AccountRouter({super.key, required this.user});
+  const _AccountRouter({required this.user});
 
   final User user;
 

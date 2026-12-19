@@ -14,7 +14,7 @@ class SplashScreen extends StatelessWidget {
             children: [
               Image.asset(
                 'assets/images/medical-kit-3d.png',
-                height: 280,
+                height: 290,
                 excludeFromSemantics: true,
               ),
               const Text(
@@ -22,12 +22,17 @@ class SplashScreen extends StatelessWidget {
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 42,
+                  fontSize: 48,
                 ),
               ),
               const Text(
                 'Care that connects.',
                 style: TextStyle(color: Color(0xFFB8EAF0), fontSize: 18),
+              ),
+              const SizedBox(height: 64),
+              const Text(
+                'Your care. Your time. Your Medico.',
+                style: TextStyle(color: Color(0xFFB8EAF0), fontSize: 14),
               ),
               const SizedBox(height: 32),
               const CircularProgressIndicator(

@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/widgets/medico_icon.dart';
+
+import 'package:medico/features/appointments/widgets/visit_participant.dart';
+import 'package:medico/features/chat/screens/appointment_chat_screen.dart';
 
 class VideoCallScreen extends StatefulWidget {
   const VideoCallScreen({super.key, required this.appointmentId});
@@ -40,6 +44,8 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
   bool _controlBusy = false;
   bool _closing = false;
   bool _disposed = false;
+  bool _permissionDenied = false;
+  bool _retryToken = false;
 
   String _status = 'Preparing consultation…';
 
@@ -96,11 +102,25 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
   }
 
   String _errorText(Object error) {
+    if (error is AgoraRtcException) {
+      return 'Video call setup failed (Agora ${error.code}). '
+          'Go back and rejoin the call.';
+    }
+
     if (error is FirebaseFunctionsException) {
       if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
-        return error.message ??
-            'Cannot reach the call server. '
-                'Check your internet connection.';
+        final detail = error.message?.trim() ?? '';
+        if (detail.isNotEmpty &&
+            detail.toLowerCase().replaceAll('_', '-') != error.code) {
+          return detail;
+        }
+        if (kDebugMode &&
+            !kIsWeb &&
+            const String.fromEnvironment('FUNCTIONS_HOST') == '127.0.0.1') {
+          return 'Cannot reach the local call server. Check the Functions '
+              'emulator and USB forwarding on port 5001, then retry.';
+        }
+        return 'Cannot reach the call server. Check your connection and retry.';
       }
 
       return error.message ?? 'Call error: ${error.code}';
@@ -124,6 +144,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
 
       if (permissions[Permission.camera] != PermissionStatus.granted ||
           permissions[Permission.microphone] != PermissionStatus.granted) {
+        _permissionDenied = true;
         throw StateError(
           'Camera and microphone permissions are required. '
           'Allow them in app settings, then reopen this screen.',
@@ -132,7 +153,14 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
 
       setState(() => _status = 'Checking your appointment…');
 
-      final details = await _fetchToken();
+      final Map<String, dynamic> details;
+      try {
+        details = await _fetchToken();
+      } on FirebaseFunctionsException catch (error) {
+        _retryToken =
+            error.code == 'unavailable' || error.code == 'deadline-exceeded';
+        rethrow;
+      }
 
       if (!_active) return;
 
@@ -221,9 +249,8 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       await engine.enableAudio();
       if (!_active) return;
 
-      await engine.setEnableSpeakerphone(true);
-      if (!_active) return;
-
+      // Use Agora's default video audio route. Forcing the current channel's
+      // speaker before joining can abort Android setup with Agora error -3.
       await engine.startPreview();
       if (!_active) return;
 
@@ -364,7 +391,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
 
   Widget _message(String text) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Text(
           text,
@@ -390,69 +417,78 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
       );
     }
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: _remoteUid == null
-              ? _message(_status)
-              : AgoraVideoView(
-                  controller: VideoViewController.remote(
-                    rtcEngine: engine,
-                    canvas: VideoCanvas(uid: _remoteUid),
-                    connection: RtcConnection(channelId: _channel),
-                  ),
-                ),
-        ),
-        Positioned(
-          top: 16,
-          right: 16,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 110,
-              height: 155,
-              child: ColoredBox(
-                color: const Color(0xFF173E62),
-                child: _cameraOff
-                    ? const Icon(Icons.videocam_off, color: Colors.white)
-                    : AgoraVideoView(
-                        controller: VideoViewController(
-                          rtcEngine: engine,
-                          canvas: const VideoCanvas(uid: 0),
-                        ),
-                      ),
+    return ConsultationStage(
+      remote: _remoteUid == null
+          ? _message(_status)
+          : AgoraVideoView(
+              controller: VideoViewController.remote(
+                rtcEngine: engine,
+                canvas: VideoCanvas(uid: _remoteUid),
+                connection: RtcConnection(channelId: _channel),
               ),
             ),
-          ),
-        ),
-      ],
+      local: _cameraOff
+          ? const Icon(Icons.videocam_off, color: Colors.white)
+          : AgoraVideoView(
+              controller: VideoViewController(
+                rtcEngine: engine,
+                canvas: const VideoCanvas(uid: 0),
+              ),
+            ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final controlsEnabled = _ready && !_closing && !_controlBusy;
-
     return Scaffold(
       backgroundColor: AppColors.navy,
       appBar: AppBar(
-        title: const Text('Video consultation'),
+        title: VisitParticipant(
+          appointmentId: widget.appointmentId,
+          fallback: 'Video consultation',
+        ),
         backgroundColor: AppColors.navy,
         foregroundColor: Colors.white,
+        actions: [
+          if (!kIsWeb && _ready)
+            IconButton(
+              tooltip: 'Switch camera',
+              onPressed: controlsEnabled && !_cameraOff
+                  ? () => _control((engine) => engine.switchCamera())
+                  : null,
+              icon: const Icon(Icons.cameraswitch),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _error == null ? _status : 'Call unavailable',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: _videoArea(),
               ),
             ),
-            Expanded(child: _videoArea()),
-            if (_error != null)
+            if (_error != null || !_ready || _remoteUid != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  _error != null ? 'Call unavailable' : _status,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+            if (_error != null && _retryToken)
+              FilledButton(
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        VideoCallScreen(appointmentId: widget.appointmentId),
+                  ),
+                ),
+                child: const Text('Retry connection'),
+              ),
+            if (_error != null && _permissionDenied && !kIsWeb)
               TextButton(
                 onPressed: () async {
                   await openAppSettings();
@@ -462,45 +498,204 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                   style: TextStyle(color: Colors.white),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 16,
-                runSpacing: 12,
-                children: [
-                  IconButton.filled(
-                    tooltip: _muted ? 'Unmute microphone' : 'Mute microphone',
-                    onPressed: controlsEnabled ? _toggleMic : null,
-                    icon: _muted
-                        ? const Icon(Icons.mic_off)
-                        : const MedicoIcon(MedicoGlyph.mic),
+            CallControls(
+              muted: _muted,
+              cameraOff: _cameraOff,
+              mic: controlsEnabled ? _toggleMic : null,
+              camera: controlsEnabled ? _toggleCamera : null,
+              chat: _ready && !_closing
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AppointmentChatScreen(
+                          appointmentId: widget.appointmentId,
+                          title: 'Consultation chat',
+                          inCall: true,
+                        ),
+                      ),
+                    )
+                  : null,
+              leave: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ConsultationStage extends StatelessWidget {
+  const ConsultationStage({
+    super.key,
+    required this.remote,
+    required this.local,
+  });
+  final Widget remote, local;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) {
+      final compact = size.maxHeight < 280;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            remote,
+            if (!compact)
+              Positioned(
+                top: 14,
+                left: 14,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  IconButton.filled(
-                    tooltip: _cameraOff ? 'Turn camera on' : 'Turn camera off',
-                    onPressed: controlsEnabled ? _toggleCamera : null,
-                    icon: _cameraOff
-                        ? const Icon(Icons.videocam_off)
-                        : const MedicoIcon(MedicoGlyph.videoWhite),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  IconButton.filled(
-                    tooltip: 'Switch camera',
-                    onPressed: controlsEnabled && !_cameraOff
-                        ? () => _control((engine) => engine.switchCamera())
-                        : null,
-                    icon: const Icon(Icons.cameraswitch),
+                  child: const Row(
+                    children: [
+                      MedicoIcon(MedicoGlyph.shieldWhite, size: 16),
+                      SizedBox(width: 6),
+                      Text(
+                        'Private consultation',
+                        style: TextStyle(color: Colors.white, fontSize: 12),
+                      ),
+                    ],
                   ),
-                  IconButton.filled(
-                    tooltip: 'Leave call',
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFFD93838),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const MedicoIcon(MedicoGlyph.phone),
-                  ),
-                ],
+                ),
               ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: compact ? 62 : 88,
+                  height: compact ? 78 : 124,
+                  child: ColoredBox(
+                    color: const Color(0xFF173E62),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        local,
+                        const Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: ColoredBox(
+                            color: Colors.black54,
+                            child: Text(
+                              'You',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class CallControls extends StatelessWidget {
+  const CallControls({
+    super.key,
+    required this.muted,
+    required this.cameraOff,
+    required this.mic,
+    required this.camera,
+    required this.chat,
+    required this.leave,
+  });
+  final bool muted, cameraOff;
+  final VoidCallback? mic, camera, chat;
+  final VoidCallback leave;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget action(
+      String label,
+      String tooltip,
+      Widget icon,
+      VoidCallback? tap, {
+      bool danger = false,
+    }) => Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton.filled(
+            tooltip: tooltip,
+            onPressed: tap,
+            style: IconButton.styleFrom(
+              minimumSize: const Size(56, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              backgroundColor: danger
+                  ? const Color(0xFFD93848)
+                  : const Color(0xFF193F61),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: Colors.white12,
+            ),
+            icon: Opacity(opacity: tap == null ? 0.45 : 1, child: icon),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: tap == null ? Colors.white54 : Colors.white,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Row(
+          children: [
+            action(
+              muted ? 'Unmute' : 'Mute',
+              muted ? 'Unmute microphone' : 'Mute microphone',
+              muted
+                  ? const Icon(Icons.mic_off)
+                  : const MedicoIcon(MedicoGlyph.mic),
+              mic,
+            ),
+            action(
+              'Camera',
+              cameraOff ? 'Turn camera on' : 'Turn camera off',
+              cameraOff
+                  ? const Icon(Icons.videocam_off)
+                  : const MedicoIcon(MedicoGlyph.videoWhite),
+              camera,
+            ),
+            action(
+              'Chat',
+              'Open consultation chat',
+              const MedicoIcon(MedicoGlyph.chat),
+              chat,
+            ),
+            action(
+              'End call',
+              'Leave call',
+              const MedicoIcon(MedicoGlyph.phone),
+              leave,
+              danger: true,
             ),
           ],
         ),

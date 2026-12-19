@@ -1,17 +1,42 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:medico/features/support/widgets/complaint_screenshot.dart';
 import 'package:medico/core/services/firestore_service.dart';
 import 'package:medico/core/widgets/async_button.dart';
 import 'package:medico/core/widgets/firestore_list.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 
-class ComplaintsManagementScreen extends StatelessWidget {
+class ComplaintsManagementScreen extends StatefulWidget {
   const ComplaintsManagementScreen({super.key});
   @override
+  State<ComplaintsManagementScreen> createState() =>
+      _ComplaintsManagementScreenState();
+}
+
+class _ComplaintsManagementScreenState
+    extends State<ComplaintsManagementScreen> {
+  String filter = 'All';
+
+  @override
   Widget build(BuildContext context) => ScreenLayout('Complaints management', [
+    Wrap(
+      spacing: 8,
+      children: [
+        for (final value in const ['All', 'Open', 'In progress', 'Resolved'])
+          ChoiceChip(
+            label: Text(value[0].toUpperCase() + value.substring(1)),
+            selected: filter == value,
+            onSelected: (_) => setState(() => filter = value),
+          ),
+      ],
+    ),
     FirestoreList(
-      db.collection('complaints'),
+      filter == 'All'
+          ? db.collection('complaints')
+          : db.collection('complaints').where('status', isEqualTo: filter),
       'No support requests.',
       (doc) => _RequestCard(doc, key: ValueKey(doc.id)),
+      key: ValueKey(filter),
+      header: (rows) => Text('${rows.length} support requests'),
     ),
   ]);
 }
@@ -44,6 +69,7 @@ class _RequestCardState extends State<_RequestCard> {
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SelectableText(doc['message']),
+          if (doc.data()['hasScreenshot'] == true) ComplaintScreenshot(doc),
           const SizedBox(height: 16),
           if (doc['status'] == 'Resolved')
             SelectableText(doc.data()['reply'] ?? '')

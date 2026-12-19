@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:medico/core/platform_support.dart';
 import 'package:medico/core/theme/app_theme.dart';
 import 'package:medico/features/auth/widgets/auth_gate.dart';
 import 'package:medico/firebase_options.dart';
@@ -13,7 +14,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   const host = String.fromEnvironment('FUNCTIONS_HOST');
-  if (kDebugMode && host.isNotEmpty) {
+  if (!isWindowsDesktop && kDebugMode && host.isNotEmpty) {
     FirebaseFunctions.instanceFor(region: 'us-central1')
         .useFunctionsEmulator(host, 5001, automaticHostMapping: false);
   }

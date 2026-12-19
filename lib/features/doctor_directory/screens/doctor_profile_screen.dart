@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/widgets/doctor_portrait.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/appointments/screens/choose_date_screen.dart';
 import 'package:medico/features/doctor_directory/utils/doctor_fields.dart';
 
@@ -27,19 +28,27 @@ class DoctorProfileScreen extends StatelessWidget {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(24),
-        child: ElevatedButton(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ChooseDateScreen(
-                  doctorId: doctorId,
-                  doctorName: doctorText(data, 'name'),
-                  isDemo: data['isDemo'] == true,
-                ),
-              ),
-            );
-          },
-          child: const Text('View available slots'),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 552),
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ChooseDateScreen(
+                      doctorId: doctorId,
+                      doctorName: doctorText(data, 'name'),
+                      isDemo: data['isDemo'] == true,
+                      specialty: doctorText(data, 'specialty', ''),
+                      fee: doctorFee(data),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('View available slots'),
+            ),
+          ),
         ),
       ),
       body: SafeArea(
@@ -50,81 +59,115 @@ class DoctorProfileScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.border),
+                Center(
+                  child: DoctorAvatar(
+                    demo: data['isDemo'] == true,
+                    photo: DoctorPhoto.profile,
                   ),
-                  child: Column(
-                    children: [
-                      DoctorAvatar(
-                        demo: data['isDemo'] == true,
-                        photo: DoctorPhoto.profile,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        doctorText(data, 'name'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        doctorText(data, 'specialty'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: AppColors.teal,
-                        ),
-                      ),
-                      if (data['isDemo'] == true) ...[
-                        const SizedBox(height: 16),
-                        const Chip(label: Text('Demo profile')),
-                        const Text(
-                          'Fictional profile for app testing.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  doctorText(data, 'name'),
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  doctorText(data, 'specialty'),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 16,
+                  ),
+                ),
+                if (data['isDemo'] == true)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text('Demo profile. For testing only.'),
+                  ),
+                const SizedBox(height: 18),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final width = box.maxWidth < 300
+                        ? box.maxWidth
+                        : (box.maxWidth - 12) / 2;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        for (final fact in [
+                          (
+                            'Experience',
+                            experience == null
+                                ? 'Not provided'
+                                : '${experience.toStringAsFixed(0)} years',
+                          ),
+                          ('Qualification', doctorText(data, 'qualification')),
+                        ])
+                          Container(
+                            width: width,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  fact.$2,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  fact.$1,
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
-                const SizedBox(height: 24),
-                ListTile(
-                  leading: const Icon(Icons.school_outlined),
-                  title: const Text('Qualification'),
-                  subtitle: Text(doctorText(data, 'qualification')),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.work_outline),
-                  title: const Text('Experience'),
-                  subtitle: Text(
-                    experience == null
-                        ? 'Not provided'
-                        : '${experience.toStringAsFixed(0)} years',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.payments_outlined),
-                  title: const Text('Consultation fee'),
-                  subtitle: Text(doctorFee(data)),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 const Text(
                   'About',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
                   doctorText(data, 'about', 'No introduction provided yet.'),
                   style: const TextStyle(
-                    fontSize: 16,
-                    height: 1.6,
+                    height: 1.55,
                     color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffe1f4f8),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      const MedicoIcon(MedicoGlyph.video),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Video consultation  \u2022  ${doctorFee(data)}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

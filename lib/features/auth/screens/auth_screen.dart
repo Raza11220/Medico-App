@@ -330,18 +330,18 @@ class _AuthScreenState extends State<AuthScreen> {
     Widget? suffixIcon,
   }) {
     return InputDecoration(
-      labelText: label,
-      prefixIcon: icon == Icons.person_outline
-          ? const Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: MedicoIcon(MedicoGlyph.personMuted),
-            )
-          : Icon(icon, color: AppColors.textSecondary),
+      hintText: label,
+      hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+      prefixIcon: MedicoIcon(
+        icon == Icons.lock_outline
+            ? MedicoGlyph.shieldMuted
+            : MedicoGlyph.personMuted,
+        size: 20,
+      ),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AppColors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -406,7 +406,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         settingUp
                             ? 'Complete your profile'
                             : _isSignUp
-                            ? 'Start your care journey'
+                            ? 'Let’s get you started'
                             : 'Welcome back',
                         style: const TextStyle(
                           fontSize: 30,
@@ -415,16 +415,16 @@ class _AuthScreenState extends State<AuthScreen> {
                           color: AppColors.navy,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 6),
                       Text(
                         settingUp
                             ? 'You are signed in. Save your name '
                                   'to finish setting up your profile.'
                             : _isSignUp
-                            ? 'Create your patient account to manage '
-                                  'appointments and health records.'
-                            : 'Sign in to access your appointments '
-                                  'and continue your care.',
+                            ? widget.apply
+                                  ? 'Create your account to apply as a doctor.'
+                                  : 'Create your account to book trusted care.'
+                            : 'Sign in to continue your care journey.',
                         style: const TextStyle(
                           fontSize: 15,
                           height: 1.6,
@@ -434,6 +434,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       const SizedBox(height: 32),
                       if (!settingUp) ...[
                         if (_isSignUp) ...[
+                          const _FieldLabel('Full name'),
                           TextFormField(
                             key: const ValueKey('name'),
                             controller: _nameController,
@@ -443,7 +444,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.name],
                             decoration: _decoration(
-                              'Full name',
+                              'Your full name',
                               Icons.person_outline,
                             ),
                             validator: (value) {
@@ -454,6 +455,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           const SizedBox(height: 18),
                         ],
+                        const _FieldLabel('Email address'),
                         TextFormField(
                           key: const ValueKey('email'),
                           controller: _emailController,
@@ -464,7 +466,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           enableSuggestions: false,
                           autofillHints: const [AutofillHints.email],
                           decoration: _decoration(
-                            'Email address',
+                            'you@example.com',
                             Icons.mail_outline,
                           ),
                           validator: (value) {
@@ -479,6 +481,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           },
                         ),
                         const SizedBox(height: 18),
+                        const _FieldLabel('Password'),
                         TextFormField(
                           key: const ValueKey('password'),
                           controller: _passwordController,
@@ -486,10 +489,14 @@ class _AuthScreenState extends State<AuthScreen> {
                           obscureText: _hidePassword,
                           autocorrect: false,
                           enableSuggestions: false,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
+                          textInputAction: _isSignUp
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onFieldSubmitted: _isSignUp ? null : (_) => _submit(),
                           decoration: _decoration(
-                            'Password',
+                            _isSignUp
+                                ? 'Create a password'
+                                : 'Enter your password',
                             Icons.lock_outline,
                             suffixIcon: IconButton(
                               tooltip: _hidePassword
@@ -519,18 +526,45 @@ class _AuthScreenState extends State<AuthScreen> {
                             return null;
                           },
                         ),
-                        if (!_isSignUp)
-                          TextButton(
-                            onPressed: _isLoading
-                                ? null
-                                : () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const ResetPasswordScreen(),
+                        if (_isSignUp) ...[
+                          const SizedBox(height: 18),
+                          const _FieldLabel('Confirm password'),
+                          TextFormField(
+                            key: const ValueKey('confirmPassword'),
+                            enabled: fieldsEnabled,
+                            obscureText: true,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: _decoration(
+                              'Re-enter your password',
+                              Icons.lock_outline,
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Please confirm your password.';
+                              }
+                              return value == _passwordController.text
+                                  ? null
+                                  : 'Passwords do not match.';
+                            },
+                          ),
+                        ] else
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _isLoading
+                                  ? null
+                                  : () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const ResetPasswordScreen(),
+                                      ),
                                     ),
-                                  ),
-                            child: const Text('Forgot password?'),
+                              child: const Text('Forgot password?'),
+                            ),
                           ),
                         const SizedBox(height: 20),
                       ],
@@ -591,4 +625,18 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+    ),
+  );
 }

@@ -1,18 +1,13 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:medico/core/services/session_service.dart';
 import 'package:medico/core/utils/navigation.dart';
 import 'package:medico/core/widgets/async_button.dart';
-import 'package:medico/core/widgets/form_field.dart';
+import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/core/widgets/screen_layout.dart';
 import 'package:medico/features/visit_assistant/screens/guidance_screen.dart';
-import 'package:medico/features/visit_assistant/screens/image_assessment_screen.dart';
 import 'package:medico/features/visit_assistant/screens/skin_photo_screen.dart';
+import 'package:medico/features/visit_assistant/services/visit_request.dart';
 
 class VisitAssistantScreen extends StatefulWidget {
   const VisitAssistantScreen({super.key});
@@ -22,61 +17,115 @@ class VisitAssistantScreen extends StatefulWidget {
 }
 
 class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
-  String notes = '';
-  Uint8List? image;
+  String description = '';
+  final symptoms = <String>{};
+  String? duration;
+  String get notes => [
+    if (description.isNotEmpty) description,
+    if (symptoms.isNotEmpty) 'Symptoms: ${symptoms.join(', ')}',
+    if (duration != null) 'Duration: $duration',
+  ].join('\n');
+
+  void _edit(VoidCallback update) => setState(() {
+    update();
+    consent = false;
+  });
+
+  InputDecoration _field(String hint, {Widget? icon}) => InputDecoration(
+    hintText: hint,
+    prefixIcon: icon,
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+  );
   bool consent = false;
 
   @override
   Widget build(BuildContext context) => ScreenLayout('Symptom checker', [
     Image.asset(
       'assets/images/medical-kit-3d.png',
-      height: 120,
+      height: 106,
       excludeFromSemantics: true,
     ),
+    Text(
+      'What’s bothering you?',
+      style: Theme.of(context).textTheme.headlineSmall
+          ?.copyWith(fontWeight: FontWeight.bold),
+    ),
     const Text(
-      'Organize symptoms and questions for your clinician. AI output can be inaccurate. This tool cannot diagnose conditions or assess emergencies.',
+      'Describe how you feel to prepare questions for your doctor. AI can make mistakes and cannot diagnose conditions or assess emergencies.',
+      style: TextStyle(color: AppColors.textSecondary),
     ),
-    buildTextField(
-      'What changed and when?',
-      (s) {
-        notes = s;
-        if (consent) {
-          setState(() {
-            consent = false;
-          });
-        }
-      },
-      lines: 5,
-      limit: 2000,
+    TextFormField(
+      initialValue: description,
+      decoration: _field('Describe your symptoms…'),
+      onChanged: (s) => _edit(() => description = s.trim()),
+      maxLines: 4,
+      maxLength: 2000,
     ),
-    if (image != null) ...[
-      Image.memory(image!, height: 160),
-      TextButton(
-        onPressed: () => setState(() {
-          image = null;
-          consent = false;
-        }),
-        child: const Text('Remove photo'),
+    const Text(
+      'Symptoms (optional)',
+      style: TextStyle(fontWeight: FontWeight.bold),
+    ),
+    Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final s in ['Headache', 'Cough', 'Fever', 'Fatigue'])
+          FilterChip(
+            label: Text(s),
+            selected: symptoms.contains(s),
+            selectedColor: const Color(0xffddf6f6),
+            backgroundColor: Colors.white,
+            onSelected: (selected) => _edit(() {
+              if (selected) {
+                symptoms.add(s);
+              } else {
+                symptoms.remove(s);
+              }
+            }),
+          ),
+      ],
+    ),
+    const Text(
+      'How long have you felt this way?',
+      style: TextStyle(fontWeight: FontWeight.bold),
+    ),
+    DropdownButtonFormField<String>(
+      initialValue: duration,
+      isExpanded: true,
+      decoration: _field(
+        'Choose duration',
+        icon: const MedicoIcon(MedicoGlyph.clock, size: 20),
       ),
-    ],
-    OutlinedButton.icon(
+      items: [
+        for (final label in [
+          'Less than a day',
+          'A few days',
+          'One to four weeks',
+          'Over four weeks',
+          'Not sure',
+        ])
+          DropdownMenuItem(value: label, child: Text(label)),
+      ],
+      onChanged: (value) => _edit(() => duration = value),
+    ),
+    TextButton.icon(
       icon: const Icon(Icons.add_a_photo_outlined),
       label: const Text('Check a skin photo'),
-      onPressed: () async {
-        final file = await Navigator.push<Uint8List>(
-          context,
-          MaterialPageRoute(builder: (_) => const SkinPhotoScreen()),
-        );
-        if (file != null && mounted) {
-          setState(() {
-            image = file;
-            consent = false;
-          });
-        }
+      onPressed: () {
+        setState(() => consent = false);
+        pushScreen(context, SkinPhotoScreen(notes: notes));
       },
     ),
-    const Text(
-      'Exclude identifying information, faces and private documents. The text and optional photo will be sent to OpenAI through Medico for analysis.',
+    Text(
+      useLocalAssistant
+          ? 'Use fictional notes only. Your text goes to Ollama on your computer.'
+          : 'Exclude identifying details. Your text will be sent to OpenAI through Medico.',
     ),
     CheckboxListTile(
       value: consent,
@@ -84,56 +133,25 @@ class _VisitAssistantScreenState extends State<VisitAssistantScreen> {
       onChanged: (v) => setState(() => consent = v == true),
     ),
     AsyncButton('Prepare questions', () async {
-      if (notes.trim().isEmpty || !consent) {
-        throw StateError('Add a description and confirm consent.');
+      if ((description.isEmpty && symptoms.isEmpty) || !consent) {
+        throw StateError('Describe or select a symptom and confirm consent.');
       }
-      final input = notes, photo = image;
-      final user = account;
-      await user.reload();
-      if (!account.emailVerified) {
-        throw StateError('Verify your email from Profile first.');
-      }
-      await user.getIdToken(true);
-      if (!mounted ||
-          !consent ||
-          input != notes ||
-          photo != image ||
-          FirebaseAuth.instance.currentUser?.uid != user.uid) {
-        return;
-      }
-      try {
-        final reply = await FirebaseFunctions.instanceFor(region: 'us-central1')
-            .httpsCallable(
-              'prepareVisit',
-              options: HttpsCallableOptions(
-                timeout: const Duration(seconds: 60),
-              ),
-            )
-            .call({
-              'notes': input,
-              'consent': true,
-              if (photo != null) 'image': base64Encode(photo),
-            });
-        if (mounted && consent && input == notes && photo == image) {
-          if (!context.mounted ||
-              FirebaseAuth.instance.currentUser?.uid != user.uid) {
-            return;
-          }
-          final result = reply.data['text'] as String;
-          pushScreen(
-            context,
-            photo == null
-                ? GuidanceScreen(result)
-                : ImageAssessmentScreen(result, photo),
-          );
-        }
-      } on FirebaseFunctionsException catch (e) {
-        throw StateError(
-          e.code == 'resource-exhausted'
-              ? 'Daily request limit reached.'
-              : 'AI service unavailable. You can still book a visit.',
+      final input = notes;
+      final result = await requestVisitGuidance(
+        input,
+        stillConsented: () => mounted && consent && input == notes,
+      );
+      if (context.mounted && result != null) {
+        pushScreen(
+          context,
+          GuidanceScreen(
+            result.questions,
+            local: useLocalAssistant,
+            symptoms: symptoms.toList(),
+            duration: duration,
+          ),
         );
       }
     }),
-  ]);
+  ], keepFieldsMounted: true);
 }

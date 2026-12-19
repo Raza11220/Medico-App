@@ -62,7 +62,9 @@ service cloud.firestore {
     match /complaints/{id} {
       allow read: if active() && (admin() || resource.data.userId == uid());
       allow create: if active()
-        && next().keys().hasOnly(['userId', 'subject', 'message', 'category', 'status', 'createdAt'])
+        && next().keys().hasOnly(['userId', 'subject', 'message', 'category', 'status', 'createdAt', 'hasScreenshot'])
+        && (!('hasScreenshot' in next()) || (next().hasScreenshot == true
+          && existsAfter(/databases/$(database)/documents/complaints/$(id)/assets/screenshot)))
         && next().userId == uid() && next().status == 'Open'
         && next().category in ['Appointment', 'Account', 'Technical', 'Other']
         && text(next().subject, 100) && text(next().message, 2000)
@@ -71,6 +73,15 @@ service cloud.firestore {
         && changed(['status', 'reply', 'updatedAt'])
         && next().status in ['In progress', 'Resolved']
         && text(next().reply, 2000) && next().updatedAt == request.time;
+
+      match /assets/screenshot {
+        allow get: if active() && (admin() || get(docPath('complaints', id)).data.userId == uid());
+        allow create: if active() && !exists(docPath('complaints', id))
+          && getAfter(docPath('complaints', id)).data.userId == uid()
+          && getAfter(docPath('complaints', id)).data.hasScreenshot == true
+          && next().keys().hasOnly(['bytes']) && next().bytes is bytes
+          && next().bytes.size() > 0 && next().bytes.size() <= 716800;
+      }
     }
 
     match /suspended/{id} {
@@ -103,15 +114,43 @@ service cloud.firestore {
         allow update: if mine(id) && changed(['read']) && next().read == true;
       }
 
+      function validPhoto() {
+        return next().keys().hasOnly(['bytes'])
+          && next().bytes is bytes
+          && next().bytes.size() > 0
+          && next().bytes.size() <= 716800;
+      }
+
+      match /privateImages/avatar {
+        allow get, delete: if mine(id);
+        allow create, update: if mine(id) && validPhoto();
+      }
+
       match /records/{record} {
-        allow read, delete: if mine(id);
+        function photoPath() {
+          return /databases/$(database)/documents/users/$(id)/records/$(record)/assets/photo;
+        }
+        allow read: if mine(id);
+        allow delete: if mine(id) && !existsAfter(photoPath());
         allow create: if mine(id)
-          && next().keys().hasOnly(['title', 'notes', 'image', 'createdAt'])
+          && next().keys().hasOnly(['title', 'notes', 'image', 'createdAt', 'privatePhoto'])
+          && (!('privatePhoto' in next()) || (next().privatePhoto == true
+            && next().image == true && existsAfter(photoPath())))
           && text(next().title, 100)
           && next().notes is string
           && next().notes.size() <= 5000
           && next().image is bool
           && next().createdAt == request.time;
+
+        match /assets/photo {
+          function parentPath() {
+            return /databases/$(database)/documents/users/$(id)/records/$(record);
+          }
+          allow get: if mine(id);
+          allow create: if mine(id) && validPhoto() && !exists(parentPath())
+            && getAfter(parentPath()).data.privatePhoto == true;
+          allow delete: if mine(id) && !existsAfter(parentPath());
+        }
       }
     }
 
@@ -145,14 +184,20 @@ service cloud.firestore {
     }
 
     match /doctorApplications/{id} {
+      function validCredential(key) {
+        return !(key in next()) || (next()[key] is bytes
+          && next()[key].size() > 0 && next()[key].size() <= 358400);
+      }
+
       allow get: if mine(id) || admin();
       allow list: if admin();
       allow create, update: if mine(id)
         && (resource == null || resource.data.status in ['pending', 'rejected'])
         && next().keys().hasOnly([
           'name', 'registration', 'specialty', 'qualification',
-          'status', 'updatedAt'
+          'status', 'updatedAt', 'degreeImage', 'certificateImage'
         ])
+        && validCredential('degreeImage') && validCredential('certificateImage')
         && text(next().name, 100)
         && text(next().registration, 200)
         && text(next().specialty, 150)

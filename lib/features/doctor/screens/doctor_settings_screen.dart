@@ -45,7 +45,7 @@ class DoctorSettingsScreen extends StatelessWidget {
       'Password',
       'Request a reset link',
       Icons.lock_outline,
-      () => pushScreen(context, const ResetPasswordScreen()),
+      () => pushScreen(context, const ResetPasswordScreen(fromSettings: true)),
     ),
   ]);
 }

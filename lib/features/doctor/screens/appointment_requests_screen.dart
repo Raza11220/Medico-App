@@ -3,21 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/widgets/medico_icon.dart';
+import 'package:medico/core/widgets/section_filters.dart';
 import 'package:medico/features/appointments/screens/appointment_details_screen.dart';
 import 'package:medico/features/appointments/services/appointment_service.dart';
 import 'package:medico/features/chat/screens/appointment_chat_screen.dart';
 import 'package:medico/features/video_call/screens/video_lobby_screen.dart';
 
 class AppointmentRequestsScreen extends StatefulWidget {
-  const AppointmentRequestsScreen({
-    super.key,
-    required this.doctorId,
-
-    required this.pending,
-  });
+  const AppointmentRequestsScreen({super.key, required this.doctorId});
 
   final String doctorId;
-  final bool pending;
 
   @override
   State<AppointmentRequestsScreen> createState() =>
@@ -29,7 +24,8 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
 
   String? _busyId;
 
-  bool get _pendingOnly => widget.pending;
+  String filter = 'requested';
+  bool get _pendingOnly => filter == 'requested';
 
   @override
   void initState() {
@@ -96,7 +92,7 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(accept ? 'Accept appointment?' : 'Reject appointment?'),
+          title: Text(accept ? 'Accept appointment?' : 'Decline appointment?'),
           content: Text(
             accept
                 ? 'Confirm this appointment for $patientLabel?'
@@ -110,7 +106,7 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(accept ? 'Accept' : 'Reject'),
+              child: Text(accept ? 'Accept' : 'Decline'),
             ),
           ],
         );
@@ -239,17 +235,6 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    AppointmentDetailsScreen(document.id, doctor: true),
-              ),
-            ),
-            icon: const MedicoIcon(MedicoGlyph.file),
-            label: const Text('Visit details'),
-          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -302,20 +287,6 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
           const SizedBox(height: 6),
           Text(timeLabel),
           const SizedBox(height: 16),
-          const Divider(color: AppColors.border),
-          const Text(
-            'Patient ID',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 4),
-          SelectableText(patientId, style: const TextStyle(fontSize: 12)),
-          const SizedBox(height: 12),
-          const Text(
-            'Booking reference',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 4),
-          SelectableText(document.id, style: const TextStyle(fontSize: 12)),
           if (status == 'confirmed' || status == 'completed') ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
@@ -372,25 +343,6 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: actionsEnabled
-                          ? () => _decide(
-                              document.id,
-                              patientName.isEmpty
-                                  ? 'this patient'
-                                  : patientName,
-                              false,
-                            )
-                          : null,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        foregroundColor: const Color(0xFFB3261E),
-                      ),
-                      child: const Text('Reject'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
                     child: ElevatedButton(
                       onPressed: actionsEnabled && future
                           ? () => _decide(
@@ -407,9 +359,47 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
                       child: const Text('Accept'),
                     ),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: actionsEnabled
+                          ? () => _decide(
+                              document.id,
+                              patientName.isEmpty
+                                  ? 'this patient'
+                                  : patientName,
+                              false,
+                            )
+                          : null,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        foregroundColor: const Color(0xFFB3261E),
+                      ),
+                      child: const Text('Decline'),
+                    ),
+                  ),
                 ],
               ),
           ],
+          TextButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    AppointmentDetailsScreen(document.id, doctor: true),
+              ),
+            ),
+            icon: const MedicoIcon(MedicoGlyph.file),
+            label: const Text('Visit details'),
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Booking reference'),
+            children: [
+              SelectableText('Patient ID  $patientId'),
+              SelectableText(document.id),
+            ],
+          ),
         ],
       ),
     );
@@ -432,8 +422,15 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final documents = snapshot.data!.docs.where((doc) {
-          return !_pendingOnly || doc.data()['status'] == 'requested';
+        final all = snapshot.data!.docs;
+        final count = all
+            .where((doc) => doc.data()['status'] == 'requested')
+            .length;
+        final documents = all.where((doc) {
+          final status = doc.data()['status'];
+          return filter == 'all' ||
+              status == filter ||
+              (filter == 'confirmed' && status == 'accepted');
         }).toList();
 
         documents.sort((a, b) {
@@ -447,20 +444,41 @@ class _AppointmentRequestsScreenState extends State<AppointmentRequestsScreen> {
           return _pendingOnly ? aDate.compareTo(bDate) : bDate.compareTo(aDate);
         });
 
-        if (documents.isEmpty) {
-          return _info(
-            _pendingOnly
-                ? 'No pending appointment requests.'
-                : 'No appointments yet.',
-          );
-        }
-
-        return ListView.separated(
-          padding: const EdgeInsets.all(24),
-          itemCount: documents.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 16),
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: documents.length + 1,
           itemBuilder: (context, index) {
-            return _appointmentCard(documents[index]);
+            if (index == 0) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Your booking requests',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const Text('Review visits in your local time zone.'),
+                  const SizedBox(height: 12),
+                  SectionFilters(
+                    options: {
+                      'requested': 'Pending ($count)',
+                      'confirmed': 'Confirmed',
+                      'rejected': 'Declined',
+                      'all': 'All',
+                    },
+                    selected: filter,
+                    onChanged: (value) => setState(() => filter = value),
+                  ),
+                  if (documents.isEmpty)
+                    _info('No appointments in this category.'),
+                ],
+              );
+            }
+            final doc = documents[index - 1];
+            return Padding(
+              key: ValueKey(doc.id),
+              padding: const EdgeInsets.only(top: 12),
+              child: _appointmentCard(doc),
+            );
           },
         );
       },

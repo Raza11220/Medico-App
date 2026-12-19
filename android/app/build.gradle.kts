@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseStore = providers.environmentVariable("MEDICO_RELEASE_STORE").orNull
+val releasePassword = providers.environmentVariable("MEDICO_RELEASE_PASSWORD").orNull
+
 android {
     namespace = "com.medico.medico"
 
@@ -30,10 +33,29 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("medicoRelease") {
+            if (!releaseStore.isNullOrBlank() && !releasePassword.isNullOrBlank()) {
+                storeFile = file(releaseStore)
+                storePassword = releasePassword
+                keyAlias = "medico"
+                keyPassword = releasePassword
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Development signing; replace before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("medicoRelease")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(!releaseStore.isNullOrBlank() && !releasePassword.isNullOrBlank()) {
+            "Run tool/build_release.ps1 to configure private Android signing."
         }
     }
 }

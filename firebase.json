@@ -12,8 +12,19 @@
         "lib/firebase_options.dart": {
           "projectId": "medico-34a64",
           "configurations": {
-            "android": "1:894497703553:android:81ab91cae9060f225f6f80"
+            "android": "1:894497703553:android:81ab91cae9060f225f6f80",
+            "web": "1:894497703553:web:ecfa6d2073a4c8d45f6f80",
+            "windows": "1:894497703553:web:aab7d8a1f5288bb75f6f80",
+            "ios": "1:894497703553:ios:559bf7264ce6bf7a5f6f80"
           }
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "medico-34a64",
+          "appId": "1:894497703553:ios:559bf7264ce6bf7a5f6f80",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
         }
       }
     }

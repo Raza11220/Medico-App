@@ -11,8 +11,10 @@ class FirestoreList extends StatelessWidget {
     super.key,
     this.sort = 'createdAt',
     this.header,
+    this.include,
   });
   final Query<DocumentData> query;
+  final bool Function(FirestoreRow)? include;
   final String empty, sort;
   final Widget Function(FirestoreRow) tile;
   final Widget Function(List<FirestoreRow>)? header;
@@ -30,7 +32,9 @@ class FirestoreList extends StatelessWidget {
           if (!s.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final docs = s.data!.docs.toList();
+          final docs = s.data!.docs
+              .where((doc) => include?.call(doc) ?? true)
+              .toList();
           int date(FirestoreRow d) => d.data()[sort] is Timestamp
               ? (d.data()[sort] as Timestamp).millisecondsSinceEpoch
               : 0;

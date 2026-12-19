@@ -49,6 +49,10 @@ app.*.map.json
 
 
 # Local secrets
+*.p12
+*.p8
+*.mobileprovision
+*.ipa
 .env
 .env.*
 !.env.example

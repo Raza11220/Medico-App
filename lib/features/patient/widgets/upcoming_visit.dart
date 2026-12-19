@@ -77,7 +77,7 @@ class UpcomingVisit extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton(
+                  FilledButton(
                     onPressed: () =>
                         pushScreen(context, AppointmentDetailsScreen(visit.id)),
                     child: const Text('View appointment'),

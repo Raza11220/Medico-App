@@ -3,10 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:medico/core/widgets/medico_icon.dart';
 
 class ScreenLayout extends StatelessWidget {
-  const ScreenLayout(this.title, this.items, {super.key, this.actions});
+  const ScreenLayout(
+    this.title,
+    this.items, {
+    super.key,
+    this.actions,
+    this.footer,
+    this.keepFieldsMounted = false,
+  });
   final String title;
   final List<Widget> items;
   final List<Widget>? actions;
+  final Widget? footer;
+  final bool keepFieldsMounted;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -26,13 +35,36 @@ class ScreenLayout extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 660),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final item in items)
+              Expanded(
+                child: keepFieldsMounted
+                    ? SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 16,
+                          children: items,
+                        ),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          for (final item in items)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: item,
+                            ),
+                        ],
+                      ),
+              ),
+              if (footer != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: item,
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: footer,
                 ),
             ],
           ),

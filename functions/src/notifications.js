@@ -1,43 +1,8 @@
 const { onDocumentWritten, onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
-const { getMessaging } = require("firebase-admin/messaging");
-const { createHash } = require("node:crypto");
+const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { send, recipients } = require("./notification-worker");
 
-async function send(uid, key, title) {
-  if (!uid || uid.includes("/")) return;
-  const db = getFirestore();
-  if ((await db.collection("suspended").doc(uid).get()).exists) return;
-  const user = db.collection("users").doc(uid);
-  const id = createHash("sha256").update(key).digest("hex");
-  try {
-    await user.collection("notifications").doc(id).create({
-      title,
-      read: false,
-      createdAt: FieldValue.serverTimestamp(),
-    });
-  } catch (error) {
-    if (error.code === 6) return;
-    throw error;
-  }
-  const devices = await user.collection("devices").limit(100).get();
-  if (devices.empty) return;
-  const result = await getMessaging().sendEachForMulticast({
-    tokens: devices.docs.map((doc) => doc.data().token),
-    notification: { title: "Medico", body: "Open Medico to see your update." },
-  });
-  await Promise.all(
-    result.responses.map((r, i) =>
-      r.error?.code === "messaging/registration-token-not-registered"
-        ? devices.docs[i].ref.delete()
-        : undefined,
-    ),
-  );
-}
-async function recipients(visit) {
-  const doc = await getFirestore().collection("doctors").doc(visit.doctorId).get();
-  return [visit.patientId, doc.data()?.userId];
-}
 exports.visitUpdate = onDocumentWritten("appointments/{id}", async (event) => {
   const visit = event.data.after.data();
   if (!visit || visit.status === event.data.before.data()?.status) return;

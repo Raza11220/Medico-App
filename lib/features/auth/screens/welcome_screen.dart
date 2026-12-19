@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
-import 'package:medico/core/widgets/medico_icon.dart';
+
 import 'package:medico/features/auth/screens/auth_screen.dart';
 import 'package:medico/features/auth/screens/create_account_screen.dart';
 
@@ -32,63 +32,25 @@ class WelcomeScreen extends StatelessWidget {
                   Center(
                     child: Image.asset(
                       'assets/images/medico-logo.png',
-                      width: 180,
-                      height: 64,
+                      width: 142,
+                      height: 53,
                       fit: BoxFit.contain,
                     ),
                   ),
                   const SizedBox(height: 24),
 
-                  // Main illustration
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFE4F6F6), Color(0xFFEDF2FF)],
+                  Center(
+                    child: Image.asset(
+                      'assets/images/medical-kit-3d.png',
+                      height: (MediaQuery.sizeOf(context).height * 0.39).clamp(
+                        190.0,
+                        345.0,
                       ),
-                      borderRadius: BorderRadius.circular(32),
-                    ),
-                    child: Column(
-                      children: [
-                        Image.asset(
-                          'assets/images/medical-kit-3d.png',
-                          height: 200,
-                          fit: BoxFit.contain,
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.white,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              MedicoIcon(MedicoGlyph.heart, size: 18),
-                              SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Care that connects',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 36),
 
                   const Text(
                     'Better care,\ncloser to you.',
@@ -102,8 +64,8 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    'Find a doctor, book a consultation, and keep '
-                    'your health records together.',
+                    'Find doctors, book appointments and '
+                    'manage your care — all in one place.',
                     style: TextStyle(
                       fontSize: 16,
                       height: 1.6,
@@ -112,36 +74,9 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 24),
 
-                  const Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      _FeatureChip(
-                        icon: Icons.videocam_outlined,
-                        label: 'Video visits',
-                      ),
-                      _FeatureChip(
-                        icon: Icons.folder_outlined,
-                        label: 'Health records',
-                      ),
-                      _FeatureChip(
-                        icon: Icons.auto_awesome_outlined,
-                        label: 'Symptom guidance',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-
                   ElevatedButton(
                     onPressed: () => _openAuth(context, isSignUp: true),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Get started'),
-                        SizedBox(width: 12),
-                        Icon(Icons.arrow_forward_rounded, size: 20),
-                      ],
-                    ),
+                    child: const Text('Get started'),
                   ),
                   const SizedBox(height: 12),
                   Center(
@@ -150,7 +85,7 @@ class WelcomeScreen extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
-                          'Already have an account?',
+                          'Already a member?',
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                         TextButton(
@@ -168,50 +103,6 @@ class WelcomeScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          switch (icon) {
-            Icons.videocam_outlined => const MedicoIcon(
-              MedicoGlyph.video,
-              size: 18,
-            ),
-            Icons.folder_outlined => const MedicoIcon(
-              MedicoGlyph.file,
-              size: 18,
-            ),
-            _ => Icon(icon, size: 18, color: AppColors.teal),
-          },
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.navy,
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -1,14 +1,39 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/widgets/doctor_portrait.dart';
+import 'package:medico/core/widgets/section_filters.dart';
 import 'package:medico/core/widgets/medico_icon.dart';
 import 'package:medico/features/appointments/screens/appointment_details_screen.dart';
 import 'package:medico/features/chat/screens/appointment_chat_screen.dart';
 import 'package:medico/features/doctor_directory/screens/doctor_search_screen.dart';
 import 'package:medico/features/video_call/screens/video_lobby_screen.dart';
+
+enum VisitGroup { upcoming, completed, cancelled, past }
+
+VisitGroup visitGroup(Map<String, dynamic> data, DateTime now) {
+  switch (data['status']) {
+    case 'completed':
+      return VisitGroup.completed;
+    case 'cancelled':
+    case 'canceled':
+    case 'rejected':
+      return VisitGroup.cancelled;
+    case 'confirmed':
+    case 'accepted':
+    case 'requested':
+      final end = data['endAt'];
+      return end is Timestamp && end.toDate().isAfter(now)
+          ? VisitGroup.upcoming
+          : VisitGroup.past;
+    default:
+      return VisitGroup.past;
+  }
+}
 
 class MyAppointmentsScreen extends StatefulWidget {
   const MyAppointmentsScreen({super.key, required this.user});
@@ -20,6 +45,8 @@ class MyAppointmentsScreen extends StatefulWidget {
 }
 
 class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
+  late final Timer _clock;
+  VisitGroup _group = VisitGroup.upcoming;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _appointmentsStream;
 
   final Map<String, Future<DocumentSnapshot<Map<String, dynamic>>>>
@@ -28,7 +55,14 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
   @override
   void initState() {
     super.initState();
+    _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     _loadAppointments();
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    super.dispose();
   }
 
   @override
@@ -127,11 +161,10 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
         _sectionTitle('My appointments'),
         const SizedBox(height: 8),
         const Text(
-          'Your booking requests and consultation history.\n'
-          'Times are shown in your device timezone.',
-          style: TextStyle(color: AppColors.textSecondary, height: 1.5),
+          'Times are shown in your local time zone.',
+          style: TextStyle(color: AppColors.textSecondary),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           key: ValueKey(widget.user.uid),
           stream: _appointmentsStream,
@@ -169,10 +202,13 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               );
             }
 
-            final appointments = snapshot.data!.docs.toList();
+            final now = DateTime.now();
+            final docs = snapshot.data!.docs;
+            final appointments = docs
+                .where((doc) => visitGroup(doc.data(), now) == _group)
+                .toList();
 
             // Sort locally to avoid needing a composite Firestore index.
-            // Latest appointment date appears first.
             appointments.sort((a, b) {
               final aDate = _readDate(a.data(), 'startAt');
               final bDate = _readDate(b.data(), 'startAt');
@@ -181,39 +217,76 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               if (aDate == null) return 1;
               if (bDate == null) return -1;
 
-              return bDate.compareTo(aDate);
+              return _group == VisitGroup.upcoming
+                  ? aDate.compareTo(bDate)
+                  : bDate.compareTo(aDate);
             });
 
-            if (appointments.isEmpty) {
-              return Column(
-                children: [
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionFilters(
+                  options: {
+                    VisitGroup.upcoming: 'Upcoming',
+                    VisitGroup.completed: 'Completed',
+                    VisitGroup.cancelled: 'Cancelled',
+                    if (_group == VisitGroup.past ||
+                        docs.any(
+                          (doc) =>
+                              visitGroup(doc.data(), now) == VisitGroup.past,
+                        ))
+                      VisitGroup.past: 'Past',
+                  },
+                  selected: _group,
+                  onChanged: (group) => setState(() => _group = group),
+                ),
+                const SizedBox(height: 12),
+                if (appointments.isEmpty)
                   _emptyState(
                     icon: Icons.calendar_month_outlined,
-                    title: 'No appointments yet',
-                    message:
-                        'Find a doctor and choose an available '
-                        'slot to make your first booking.',
+                    title: docs.isEmpty
+                        ? 'No appointments yet'
+                        : 'No ${_group.name} appointments',
+                    message: _group == VisitGroup.upcoming
+                        ? 'Choose a doctor and an available time to book a visit.'
+                        : 'Visits in this category will appear here.',
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    itemCount: appointments.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 16),
+                    itemBuilder: (context, index) {
+                      final appointment = appointments[index];
+                      return _appointmentCard(
+                        appointment.id,
+                        appointment.data(),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: _findDoctor,
-                    child: const Text('Find a doctor'),
+                const SizedBox(height: 16),
+                Card.outlined(
+                  child: ListTile(
+                    leading: const MedicoIcon(MedicoGlyph.calendar),
+                    title: const Text('Book your next appointment'),
+                    subtitle: const Text(
+                      'Find a specialist and choose a time.',
+                    ),
+                    onTap: _findDoctor,
                   ),
-                ],
-              );
-            }
-
-            // The parent already scrolls, so this list must not scroll.
-            return ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemCount: appointments.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                final appointment = appointments[index];
-                return _appointmentCard(appointment.id, appointment.data());
-              },
+                ),
+                if (_group == VisitGroup.upcoming)
+                  const ListTile(
+                    leading: MedicoIcon(MedicoGlyph.shield),
+                    title: Text('A little preparation helps'),
+                    subtitle: Text(
+                      'Have your reports ready and check your camera before the call.',
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -411,14 +484,6 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => AppointmentDetailsScreen(id)),
-            ),
-            icon: const MedicoIcon(MedicoGlyph.file),
-            label: const Text('Visit details'),
-          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [Expanded(child: _doctorHeading(doctorId))],
@@ -429,16 +494,34 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           _detailRow(Icons.calendar_today_outlined, dateLabel),
           _detailRow(Icons.access_time, timeLabel),
           const SizedBox(height: 16),
-          const Divider(color: AppColors.border),
-          const SizedBox(height: 8),
-          const Text(
-            'Booking reference',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          if (status == 'confirmed' && _group == VisitGroup.upcoming) ...[
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => VideoLobbyScreen(appointmentId: id),
+                  ),
+                );
+              },
+              icon: const MedicoIcon(MedicoGlyph.videoWhite),
+              label: const Text('Join video call'),
+            ),
+          ],
+          TextButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => AppointmentDetailsScreen(id)),
+            ),
+            icon: const MedicoIcon(MedicoGlyph.file),
+            label: const Text('Visit details'),
           ),
-          const SizedBox(height: 4),
-          SelectableText(
-            id,
-            style: const TextStyle(fontSize: 12, color: AppColors.navy),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text(
+              'Booking reference',
+              style: TextStyle(fontSize: 12),
+            ),
+            children: [SelectableText(id)],
           ),
           if (status == 'confirmed' || status == 'completed') ...[
             const SizedBox(height: 16),
@@ -459,21 +542,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               ),
             ),
           ],
-          if (status == 'confirmed') ...[
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => VideoLobbyScreen(appointmentId: id),
-                  ),
-                );
-              },
-              icon: const MedicoIcon(MedicoGlyph.videoWhite),
-              label: const Text('Join video call'),
-            ),
-          ],
-          if (status == 'requested') ...[
+          if (status == 'requested' && _group == VisitGroup.upcoming) ...[
             const SizedBox(height: 12),
             const Text(
               'Request saved. Doctor approval is pending.',

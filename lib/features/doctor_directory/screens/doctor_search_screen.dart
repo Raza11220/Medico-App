@@ -9,8 +9,9 @@ import 'package:medico/features/doctor_directory/screens/search_filters_screen.d
 import 'package:medico/features/doctor_directory/utils/doctor_fields.dart';
 
 class DoctorSearchScreen extends StatefulWidget {
-  const DoctorSearchScreen({super.key, this.initialQuery = ''});
+  const DoctorSearchScreen({super.key, this.initialQuery = '', this.directory});
   final String initialQuery;
+  final Stream<Map<String, Map<String, dynamic>>>? directory;
 
   @override
   State<DoctorSearchScreen> createState() => _DoctorSearchScreenState();
@@ -19,8 +20,15 @@ class DoctorSearchScreen extends StatefulWidget {
 class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
   final _searchController = TextEditingController();
 
-  late Stream<QuerySnapshot<Map<String, dynamic>>> _doctorsStream;
+  late Stream<Map<String, Map<String, dynamic>>> _doctorsStream;
 
+  static const _specialties = {
+    'All': '',
+    'General': 'general',
+    'Heart': 'cardio',
+    'Skin': 'dermat',
+  };
+  String _specialty = '';
   int? maximum;
   String _query = '';
   bool _sortByFee = false;
@@ -28,16 +36,28 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
   @override
   void initState() {
     super.initState();
-    _query = widget.initialQuery.toLowerCase();
-    _searchController.text = widget.initialQuery;
+    final initial = widget.initialQuery.trim().toLowerCase();
+    if (_specialties.containsValue(initial)) {
+      _specialty = initial;
+    } else {
+      _query = initial;
+      _searchController.text = widget.initialQuery;
+    }
     _loadDoctors();
   }
 
   void _loadDoctors() {
-    _doctorsStream = FirebaseFirestore.instance
-        .collection('doctors')
-        .where('isPublished', isEqualTo: true)
-        .snapshots();
+    _doctorsStream =
+        widget.directory ??
+        FirebaseFirestore.instance
+            .collection('doctors')
+            .where('isPublished', isEqualTo: true)
+            .snapshots()
+            .map(
+              (snapshot) => {
+                for (final doc in snapshot.docs) doc.id: doc.data(),
+              },
+            );
   }
 
   @override
@@ -50,7 +70,7 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Find a doctor'),
+        title: const Text('Find your doctor'),
         actions: [
           IconButton(
             tooltip: 'Fee filters',
@@ -85,7 +105,22 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                       });
                     },
                     decoration: InputDecoration(
-                      hintText: 'Search name or specialty',
+                      hintText: 'Search doctors or specialties',
+                      hintStyle: const TextStyle(fontSize: 14),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                              icon: const Icon(Icons.close),
+                            ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
                       prefixIcon: const MedicoIcon(MedicoGlyph.search),
                       filled: true,
                       fillColor: AppColors.white,
@@ -96,21 +131,63 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                     ),
                   ),
                 ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      for (final entry in _specialties.entries)
+                        ChoiceChip(
+                          showCheckmark: false,
+                          label: Text(entry.key),
+                          labelStyle: TextStyle(
+                            color: _specialty == entry.value
+                                ? Colors.white
+                                : AppColors.navy,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          selectedColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor: const Color(0xffe1f4f8),
+                          selected: _specialty == entry.value,
+                          onSelected: (_) =>
+                              setState(() => _specialty = entry.value),
+                        ),
+                    ],
+                  ),
+                ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FilterChip(
-                      label: const Text('Lowest fee first'),
-                      selected: _sortByFee,
-                      onSelected: (selected) {
-                        setState(() => _sortByFee = selected);
-                      },
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                          ),
+                          icon: Icon(
+                            _sortByFee ? Icons.check : Icons.sort,
+                            size: 18,
+                          ),
+                          label: const Text('Lowest fee first'),
+                          onPressed: () =>
+                              setState(() => _sortByFee = !_sortByFee),
+                        ),
+                      ),
+                      if (maximum != null)
+                        Flexible(
+                          child: InputChip(
+                            label: Text('Up to $maximum'),
+                            onDeleted: () => setState(() => maximum = null),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 Expanded(
-                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  child: StreamBuilder<Map<String, Map<String, dynamic>>>(
                     stream: _doctorsStream,
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
@@ -149,14 +226,28 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                         return const Center(child: CircularProgressIndicator());
                       }
 
-                      final doctors = snapshot.data!.docs.where((doc) {
-                        final data = doc.data();
+                      final doctors = snapshot.data!.entries.where((doc) {
+                        final data = doc.value;
                         final searchable =
                             ('${doctorText(data, 'name', '')} '
                                     '${doctorText(data, 'specialty', '')}')
                                 .toLowerCase();
 
-                        return searchable.contains(_query) &&
+                        final specialty = doctorText(
+                          data,
+                          'specialty',
+                          '',
+                        ).toLowerCase();
+                        final matches =
+                            specialty.contains(_specialty) ||
+                            (_specialty == 'general' &&
+                                specialty.contains('family medicine')) ||
+                            (_specialty == 'cardio' &&
+                                specialty.contains('heart')) ||
+                            (_specialty == 'dermat' &&
+                                specialty.contains('skin'));
+                        return matches &&
+                            searchable.contains(_query) &&
                             (maximum == null ||
                                 (doctorNumber(data, 'consultationFee') ??
                                         double.infinity) <=
@@ -165,14 +256,8 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
 
                       doctors.sort((a, b) {
                         if (_sortByFee) {
-                          final aFee = doctorNumber(
-                            a.data(),
-                            'consultationFee',
-                          );
-                          final bFee = doctorNumber(
-                            b.data(),
-                            'consultationFee',
-                          );
+                          final aFee = doctorNumber(a.value, 'consultationFee');
+                          final bFee = doctorNumber(b.value, 'consultationFee');
 
                           return (aFee ?? double.infinity).compareTo(
                             bFee ?? double.infinity,
@@ -180,9 +265,9 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                         }
 
                         return doctorText(
-                          a.data(),
+                          a.value,
                           'name',
-                        ).compareTo(doctorText(b.data(), 'name'));
+                        ).compareTo(doctorText(b.value, 'name'));
                       });
 
                       if (doctors.isEmpty) {
@@ -190,7 +275,7 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              _query.isEmpty
+                              snapshot.data!.isEmpty
                                   ? 'No published doctors available yet.'
                                   : 'No matching doctors. Try another search.',
                               textAlign: TextAlign.center,
@@ -200,54 +285,95 @@ class _DoctorSearchScreenState extends State<DoctorSearchScreen> {
                       }
 
                       return ListView.separated(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                         itemCount: doctors.length,
                         separatorBuilder: (context, index) =>
                             const SizedBox(height: 14),
                         itemBuilder: (context, index) {
                           final doc = doctors[index];
-                          final data = doc.data();
+                          final data = doc.value;
 
+                          void openProfile() => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => DoctorProfileScreen(
+                                doctorId: doc.key,
+                                data: data,
+                              ),
+                            ),
+                          );
                           return Card(
                             margin: EdgeInsets.zero,
-                            color: AppColors.white,
+                            color: Colors.white,
                             elevation: 0,
+                            clipBehavior: Clip.antiAlias,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(18),
                               side: const BorderSide(color: AppColors.border),
                             ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(16),
-                              leading: DoctorAvatar(
-                                demo: data['isDemo'] == true,
-                                photo: DoctorPhoto.directory,
-                              ),
-                              title: Text(
-                                doctorText(data, 'name'),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(
-                                  '${doctorText(data, 'specialty')}\n'
-                                  '${doctorFee(data)}'
-                                  '${data['isDemo'] == true ? '\nDemo profile' : ''}',
-                                  style: const TextStyle(height: 1.6),
-                                ),
-                              ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => DoctorProfileScreen(
-                                      doctorId: doc.id,
-                                      data: data,
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  InkWell(
+                                    onTap: openProfile,
+                                    child: Row(
+                                      children: [
+                                        DoctorAvatar(
+                                          demo: data['isDemo'] == true,
+                                          photo: DoctorPhoto.directory,
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                doctorText(data, 'name'),
+                                                style: const TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              Text(
+                                                doctorText(data, 'specialty'),
+                                                style: const TextStyle(
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 5),
+                                              Text(
+                                                doctorFee(data),
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              if (data['isDemo'] == true)
+                                                const Text('Demo profile'),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                );
-                              },
+                                  const SizedBox(height: 10),
+                                  OutlinedButton(
+                                    onPressed: openProfile,
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 46),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      side: const BorderSide(
+                                        color: AppColors.teal,
+                                      ),
+                                    ),
+                                    child: const Text('View profile'),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },

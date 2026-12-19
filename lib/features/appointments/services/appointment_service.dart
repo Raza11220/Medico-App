@@ -50,7 +50,8 @@ Future<String> reserveVisit({
     final current = (await transaction.get(doctorRef)).data();
     if (current?['consultationFee'] != doctor['consultationFee'] ||
         current?['currency'] != doctor['currency'] ||
-        slotSnapshot.data()?['startAt'] != selected['startAt']) {
+        slotSnapshot.data()?['startAt'] != selected['startAt'] ||
+        slotSnapshot.data()?['endAt'] != selected['endAt']) {
       throw StateError('Booking details changed. Review again.');
     }
     final rawName = profileSnapshot.data()?['name'];

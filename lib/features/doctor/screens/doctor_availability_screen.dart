@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/theme/app_colors.dart';
+import 'package:medico/features/doctor/widgets/weekly_availability.dart';
 import 'package:medico/core/widgets/medico_icon.dart';
 
 class DoctorAvailabilityScreen extends StatefulWidget {
@@ -14,12 +15,15 @@ class DoctorAvailabilityScreen extends StatefulWidget {
       _DoctorAvailabilityScreenState();
 }
 
-class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
-  DateTime _day = DateUtils.dateOnly(
-    DateTime.now().add(const Duration(days: 1)),
-  );
+DateTime nextSlotStart(DateTime now) {
+  const interval = Duration.microsecondsPerMinute * 30;
+  final next = (now.microsecondsSinceEpoch ~/ interval + 1) * interval;
+  return DateTime.fromMicrosecondsSinceEpoch(next, isUtc: now.isUtc);
+}
 
-  TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
+class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
+  late DateTime _day;
+  late TimeOfDay _time;
   bool _saving = false;
 
   late Stream<QuerySnapshot<Map<String, dynamic>>> _stream;
@@ -33,6 +37,9 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
   @override
   void initState() {
     super.initState();
+    final start = nextSlotStart(DateTime.now());
+    _day = DateUtils.dateOnly(start);
+    _time = TimeOfDay.fromDateTime(start);
     _loadSlots();
   }
 
@@ -201,7 +208,9 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(top: 8),
           itemCount: documents.length,
           separatorBuilder: (context, index) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
@@ -289,106 +298,112 @@ class _DoctorAvailabilityScreenState extends State<DoctorAvailabilityScreen> {
     );
   }
 
+  Future<void> _publish(List<DateTime> starts) async {
+    if (_saving) throw StateError('Wait for the current save.');
+    setState(() => _saving = true);
+    try {
+      final existing = await _slots
+          .where('endAt', isGreaterThan: Timestamp.fromDate(starts.first))
+          .get(const GetOptions(source: Source.server));
+      final batch = FirebaseFirestore.instance.batch();
+      int count = 0;
+      for (final start in starts) {
+        final end = start.add(const Duration(minutes: 30));
+        final overlap = existing.docs.any((doc) {
+          final a = doc.data()['startAt'], b = doc.data()['endAt'];
+          return a is Timestamp &&
+              b is Timestamp &&
+              a.toDate().isBefore(end) &&
+              b.toDate().isAfter(start);
+        });
+        if (overlap || !start.isAfter(DateTime.now())) continue;
+        // Rules only permit creation here, so concurrent reservations cannot be overwritten.
+        batch.set(_slots.doc('slot_${start.millisecondsSinceEpoch}'), {
+          'startAt': Timestamp.fromDate(start),
+          'endAt': Timestamp.fromDate(end),
+          'status': 'available',
+        });
+        count++;
+      }
+      if (count == 0) {
+        throw StateError(
+          'No new slots. These times are already listed or have passed.',
+        );
+      }
+      await batch.commit();
+      _message('Added $count slots. Existing bookings were kept.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_saving,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          title: const Text('My availability'),
-          backgroundColor: AppColors.background,
-          surfaceTintColor: Colors.transparent,
-        ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Manage availability')),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Text(
+                    'Your working hours',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const Text(
+                    'Set when patients can book. Times use your device time zone.',
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : _pickDate,
+                    icon: const MedicoIcon(MedicoGlyph.calendarMuted),
+                    label: Text(
+                      MaterialLocalizations.of(context).formatFullDate(_day),
+                    ),
+                  ),
+                  Card.outlined(
+                    child: ExpansionTile(
+                      title: const Text('Weekly schedule'),
+                      childrenPadding: const EdgeInsets.all(12),
                       children: [
-                        const Text(
-                          'Add a consultation slot',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Each slot lasts 30 minutes.\n'
-                          'Dates and times use your device timezone.',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        OutlinedButton.icon(
-                          onPressed: _saving ? null : _pickDate,
-                          icon: const MedicoIcon(MedicoGlyph.calendarMuted),
-                          label: Text(
-                            MaterialLocalizations.of(context)
-                                .formatMediumDate(_day),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: _saving ? null : _pickTime,
-                          icon: const MedicoIcon(MedicoGlyph.clock),
-                          label: Text('Start: ${_time.format(context)}'),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _saving ? null : _addSlot,
-                          child: _saving
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    MedicoIcon(
-                                      MedicoGlyph.plusMuted,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text('Add slot'),
-                                  ],
-                                ),
+                        WeeklyAvailability(
+                          key: ValueKey(_day),
+                          first: _day,
+                          publish: _publish,
                         ),
                       ],
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      'Upcoming slots',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                      ),
-                    ),
+                  Text(
+                    'Add a single 30-minute slot',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 8),
-                  Expanded(child: _slotList()),
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : _pickTime,
+                    icon: const MedicoIcon(MedicoGlyph.clock),
+                    label: Text('Start: ${_time.format(context)}'),
+                  ),
+                  FilledButton(
+                    onPressed: _saving ? null : _addSlot,
+                    child: const Text('Add slot'),
+                  ),
+                  Text(
+                    'Upcoming slots',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  _slotList(),
                 ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

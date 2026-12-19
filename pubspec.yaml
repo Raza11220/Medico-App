@@ -21,6 +21,8 @@ dependencies:
   firebase_messaging: ^17.1.0
   firebase_storage: ^14.1.0
   image_picker: ^1.2.4
+  http: ^1.6.0
+  image: ^4.13.1
   pdf: ^3.13.1
   printing: ^5.15.1
   cloud_functions: ^7.1.0

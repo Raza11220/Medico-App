@@ -1,3 +1,11 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:medico/core/services/firestore_service.dart';
+import 'package:medico/core/utils/date_format.dart';
+import 'package:medico/core/widgets/action_tile.dart';
+import 'package:medico/features/doctor/screens/patient_history_screen.dart';
+import 'package:medico/features/video_call/screens/video_lobby_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:medico/core/services/session_service.dart';
@@ -25,113 +33,280 @@ class DoctorDashboardScreen extends StatefulWidget {
 }
 
 class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
-  bool _pendingOnly = true;
-
+  int tab = 0;
+  void select(int value) => setState(() => tab = value);
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text('Doctor dashboard'),
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () =>
-                pushScreen(context, DoctorSettingsScreen(widget.doctorId)),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          IconButton(
-            tooltip: 'My availability',
-            icon: const MedicoIcon(MedicoGlyph.calendarMuted),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      DoctorAvailabilityScreen(doctorId: widget.doctorId),
+  Widget build(BuildContext context) => PopScope(
+    canPop: tab == 0,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && tab != 0) select(0);
+    },
+    child: Scaffold(
+      body: KeyedSubtree(
+        key: ValueKey(widget.doctorId),
+        child: switch (tab) {
+          1 => DoctorAvailabilityScreen(doctorId: widget.doctorId),
+          2 => Scaffold(
+            appBar: AppBar(title: const Text('Appointment requests')),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: AppointmentRequestsScreen(doctorId: widget.doctorId),
                 ),
-              );
-            },
+              ),
+            ),
           ),
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: signOut,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.doctorName,
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.navy,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Manage your consultation requests.\n'
-                        'Times use your device timezone.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                      if (widget.isDemo) ...[
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Demo account · No real consultations',
-                          style: TextStyle(color: AppColors.teal),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 10,
-                        children: [
-                          ChoiceChip(
-                            label: const Text('Pending'),
-                            selected: _pendingOnly,
-                            onSelected: (_) {
-                              setState(() => _pendingOnly = true);
-                            },
-                          ),
-                          ChoiceChip(
-                            label: const Text('All appointments'),
-                            selected: !_pendingOnly,
-                            onSelected: (_) {
-                              setState(() => _pendingOnly = false);
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: AppointmentRequestsScreen(
-                    doctorId: widget.doctorId,
-                    pending: _pendingOnly,
-                  ),
+          3 => DoctorSettingsScreen(widget.doctorId),
+          _ => Scaffold(
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              title: const Text('Doctor dashboard'),
+              actions: [
+                IconButton(
+                  tooltip: 'Sign out',
+                  onPressed: signOut,
+                  icon: const Icon(Icons.logout),
                 ),
               ],
             ),
+            body: SafeArea(
+              child: DoctorOverview(
+                doctorId: widget.doctorId,
+                name: widget.doctorName,
+                demo: widget.isDemo,
+                onTab: select,
+              ),
+            ),
           ),
+        },
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: select,
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xffddf3f3),
+        destinations: const [
+          NavigationDestination(
+            icon: MedicoIcon(MedicoGlyph.homeMuted),
+            selectedIcon: MedicoIcon(MedicoGlyph.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: MedicoIcon(MedicoGlyph.calendarMuted),
+            selectedIcon: MedicoIcon(MedicoGlyph.calendar),
+            label: 'Schedule',
+          ),
+          NavigationDestination(
+            icon: MedicoIcon(MedicoGlyph.fileMuted),
+            selectedIcon: MedicoIcon(MedicoGlyph.file),
+            label: 'Requests',
+          ),
+          NavigationDestination(
+            icon: MedicoIcon(MedicoGlyph.personMuted),
+            selectedIcon: MedicoIcon(MedicoGlyph.person),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class DoctorOverview extends StatefulWidget {
+  const DoctorOverview({
+    super.key,
+    required this.doctorId,
+    required this.name,
+    required this.demo,
+    required this.onTab,
+    this.visits,
+  });
+  final String doctorId, name;
+  final bool demo;
+  final ValueChanged<int> onTab;
+  final Stream<Map<String, DocumentData>>? visits;
+  @override
+  State<DoctorOverview> createState() => _DoctorOverviewState();
+}
+
+class _DoctorOverviewState extends State<DoctorOverview> {
+  late final Timer timer;
+  late final visits =
+      widget.visits ??
+      db
+          .collection('appointments')
+          .where('doctorId', isEqualTo: widget.doctorId)
+          .snapshots()
+          .map((s) => {for (final doc in s.docs) doc.id: doc.data()});
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  Widget _metric(String title, int value) => Expanded(
+    child: Card.outlined(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value.toString().padLeft(2, '0'),
+              style: const TextStyle(
+                color: AppColors.teal,
+                fontWeight: FontWeight.bold,
+                fontSize: 26,
+              ),
+            ),
+            Text(title),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: visits,
+    builder: (context, snapshot) {
+      final now = DateTime.now();
+      final greeting = now.hour < 12
+          ? 'Good morning'
+          : now.hour < 17
+          ? 'Good afternoon'
+          : 'Good evening';
+      final docs = snapshot.data ?? <String, DocumentData>{};
+      final pending = docs.values
+          .where((v) => v['status'] == 'requested')
+          .length;
+      final active =
+          docs.entries.where((entry) {
+            final v = entry.value;
+            return v['status'] == 'confirmed' &&
+                v['startAt'] is Timestamp &&
+                v['endAt'] is Timestamp &&
+                (v['endAt'] as Timestamp).toDate().isAfter(now);
+          }).toList()..sort(
+            (a, b) => (a.value['startAt'] as Timestamp).compareTo(
+              b.value['startAt'] as Timestamp,
+            ),
+          );
+      final next = active.firstOrNull;
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              Text(
+                '$greeting, ${widget.name}',
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              Text(MaterialLocalizations.of(context).formatFullDate(now)),
+              if (widget.demo)
+                const Text('Demo account. No real consultations.'),
+              const SizedBox(height: 16),
+              if (snapshot.hasError)
+                const Text('Could not load appointments. Reopen Home to retry.')
+              else if (!snapshot.hasData)
+                const LinearProgressIndicator()
+              else ...[
+                Row(
+                  children: [
+                    _metric('Upcoming visits', active.length),
+                    _metric('New requests', pending),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (next != null)
+                  Card(
+                    color: AppColors.navy,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          Text(
+                            'UP NEXT   ${formatVisitTime(context, next.value['startAt'])}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            next.value['patientName'] ?? 'Patient',
+                            style: const TextStyle(
+                              fontSize: 24,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Text(
+                            'Video consultation',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          if (next.value['patientId'] is String)
+                            FilledButton(
+                              onPressed: () => pushScreen(
+                                context,
+                                PatientHistoryScreen(
+                                  visitId: next.key,
+                                  visit: next.value,
+                                ),
+                              ),
+                              child: const Text('Open patient history'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  const Card.outlined(
+                    child: ListTile(title: Text('No upcoming consultations')),
+                  ),
+              ],
+              const SizedBox(height: 12),
+              ActionTile(
+                'Appointment requests',
+                snapshot.hasData
+                    ? 'Pending requests: $pending'
+                    : 'Review bookings',
+                Icons.event_note,
+                () => widget.onTab(2),
+              ),
+              ActionTile(
+                'Manage availability',
+                'Set your consultation hours',
+                Icons.calendar_today_outlined,
+                () => widget.onTab(1),
+              ),
+              if (next != null) ...[
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => pushScreen(
+                    context,
+                    VideoLobbyScreen(appointmentId: next.key),
+                  ),
+                  child: const Text('Join consultation'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

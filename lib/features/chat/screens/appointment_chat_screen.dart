@@ -5,15 +5,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:medico/core/theme/app_colors.dart';
 import 'package:medico/core/widgets/medico_icon.dart';
 
+import 'package:medico/core/utils/date_format.dart';
+import 'package:medico/features/appointments/widgets/visit_participant.dart';
+import 'package:medico/features/video_call/screens/video_lobby_screen.dart';
+
 class AppointmentChatScreen extends StatefulWidget {
   const AppointmentChatScreen({
     super.key,
     required this.appointmentId,
     required this.title,
+    this.inCall = false,
   });
 
   final String appointmentId;
   final String title;
+  final bool inCall;
 
   @override
   State<AppointmentChatScreen> createState() => _AppointmentChatScreenState();
@@ -118,7 +124,7 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
 
   Widget _notice(String text, {VoidCallback? retry}) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -156,48 +162,14 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
     final data = document.data();
     final mine = data['senderId'] == _uid;
     if (!mine && data['readAt'] == null) _read(document);
-    final rawTime = data['createdAt'];
-    final date = rawTime is Timestamp ? rawTime.toDate().toLocal() : null;
-    final time = date == null
-        ? ''
-        : '${MaterialLocalizations.of(context).formatMediumDate(date)} · '
-              '${TimeOfDay.fromDateTime(date).format(context)}';
-    final pending = document.metadata.hasPendingWrites;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: 0.86,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 5),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: mine ? const Color(0xFFDDF3F3) : AppColors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SelectableText(
-                data['text'] is String ? data['text'] as String : '',
-                style: const TextStyle(color: AppColors.navy, height: 1.4),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$time${mine ? (pending
-                          ? ' · Sending'
-                          : data['readAt'] != null
-                          ? ' · Read'
-                          : ' · Sent') : ''}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ConsultationBubble(
+      mine: mine,
+      text: data['text'] is String ? data['text'] : '',
+      time: data['createdAt'] is Timestamp
+          ? formatVisitTime(context, data['createdAt'])
+          : '',
+      pending: document.metadata.hasPendingWrites,
+      read: data['readAt'] != null,
     );
   }
 
@@ -282,17 +254,45 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
         return Column(
           children: [
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              color: const Color(0xFFE1F5F4),
-              child: Text(
-                writable
-                    ? 'Consultation messages · Replies may take time.'
-                    : 'Consultation completed · Chat is read-only.',
-                style: const TextStyle(color: AppColors.navy, fontSize: 12),
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE1F5F4),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const MedicoIcon(MedicoGlyph.shield, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      writable
+                          ? 'Your consultation messages'
+                          : 'Consultation completed. Chat is read-only.',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(child: _messages()),
+            if (writable &&
+                !widget.inCall &&
+                MediaQuery.viewInsetsOf(context).bottom == 0)
+              Card.outlined(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                child: ListTile(
+                  leading: const MedicoIcon(MedicoGlyph.video),
+                  title: const Text('Video consultation'),
+                  subtitle: Text(formatVisitTime(context, booking['startAt'])),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          VideoLobbyScreen(appointmentId: widget.appointmentId),
+                    ),
+                  ),
+                ),
+              ),
             if (_sendError != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -318,7 +318,9 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
                         decoration: const InputDecoration(
                           hintText: 'Write a message…',
                           counterText: '',
-                          border: OutlineInputBorder(),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(26)),
+                          ),
                           filled: true,
                           fillColor: AppColors.white,
                         ),
@@ -358,7 +360,10 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: Text(widget.title),
+          title: VisitParticipant(
+            appointmentId: widget.appointmentId,
+            fallback: widget.title,
+          ),
           backgroundColor: AppColors.background,
         ),
         body: SafeArea(
@@ -381,6 +386,68 @@ class _AppointmentChatScreenState extends State<AppointmentChatScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class ConsultationBubble extends StatelessWidget {
+  const ConsultationBubble({
+    super.key,
+    required this.mine,
+    required this.text,
+    required this.time,
+    this.pending = false,
+    this.read = false,
+  });
+  final bool mine, pending, read;
+  final String text, time;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = [
+      if (time.isNotEmpty) time,
+      if (mine)
+        pending
+            ? 'Sending'
+            : read
+            ? 'Read'
+            : 'Sent',
+    ];
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78 < 520
+              ? MediaQuery.sizeOf(context).width * .78
+              : 520,
+        ),
+        margin: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: mine ? const Color(0xFFDDF3F3) : AppColors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: mine ? null : Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            SelectableText(
+              text,
+              style: const TextStyle(color: AppColors.navy, height: 1.4),
+            ),
+            if (meta.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                meta.join('  \u2022  '),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
