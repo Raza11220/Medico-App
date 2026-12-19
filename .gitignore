@@ -58,6 +58,22 @@ app.*.map.json
 !.env.example
 .secret.local
 .secret.*.local
+# Local secret backups, editor copies and exported credentials
+.secret.local.*
+.secret.*.local.*
+.secret.local~
+.secret.*.local~
+*.pem
+*.key
+*.pfx
+*.p12.*
+*.jks.*
+*.keystore.*
+android/key.properties.*
+service-account*.json
+service_account*.json
+client_secret*.json
+application_default_credentials.json
 **/serviceAccount*.json
 **/*firebase-adminsdk*.json
 
