@@ -23,9 +23,11 @@
   <a href="#diagrams">Diagrams</a>
 </p>
 
-## Android release · 1.0.0+1
+## Android pre-release · 1.0.0+1
 
-The signed ARM64 APK was installed on a Redmi 23053RN02A. Its SHA-256 matched the local release file and Android reported Medico in the foreground. This verifies installation and launch. The [device checklist](#device-checks) covers the consultation flow.
+**[Download Medico for Android](https://github.com/Raza11220/Medico-App/releases/download/v1.0.0-appcheck.1/Medico-v1.0.0-Android-ARM64.apk)** · ARM64 · Android 7.0 or later · [Release notes and SHA-256](https://github.com/Raza11220/Medico-App/releases/tag/v1.0.0-appcheck.1)
+
+This preview connects to live Firebase services. Use fictional data only. Installation, sign-in and the doctor list were tested on a Redmi 23053RN02A. App Check enforcement remains off pending verification.
 
 | Build             | Details                                                            |
 | ----------------- | ------------------------------------------------------------------ |
@@ -35,7 +37,7 @@ The signed ARM64 APK was installed on a Redmi 23053RN02A. Its SHA-256 matched th
 | Backend           | Firebase Authentication, Firestore, Cloud Functions and FCM        |
 | External services | Agora video tokens and OpenAI require configured backend functions |
 
-Use fictional patient records and separate patient, doctor and administrator accounts for demonstrations. A successful install alone cannot verify live calls, push delivery or cloud AI.
+Use separate patient, doctor and administrator accounts for the [device checklist](#device-checks).
 
 ### Verification for this release
 
