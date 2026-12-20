@@ -258,6 +258,14 @@ Run the isolated tests with `node --test functions/test/notification-worker.test
 
 Keep local test secrets in the ignored `functions/.secret.local` file. Never commit private keys, signing credentials or patient data.
 
+#### Android App Check rollout
+
+1. Register `com.medico.medico` in [Firebase App Check](https://console.firebase.google.com/project/medico-34a64/appcheck) with Play Integrity and the release **certificate SHA-256** from the signing script. The APK file checksum is different.
+2. For direct APK distribution only, disable the requirements for `PLAY_RECOGNIZED` and `LICENSED` and require device integrity. Revisit these choices if publishing on Google Play. Follow the [provider setup instructions](https://firebase.google.com/docs/app-check/android/play-integrity-provider).
+3. Debug builds use the debug provider. Register each trusted device's debug token privately in Firebase. Keep tokens out of source control, shared logs and screenshots.
+4. Keep enforcement off during rollout. Build a new signed APK, test sign-in, Firestore, uploads and callable functions on a physical device, and check verified requests in the console. Existing APKs need an update. Confirm all other clients using each service have App Check support before enforcing it.
+5. Test Android API key restrictions separately using the package name and each supported signing certificate's **SHA-1**. Verify debug and release builds before changing the production key.
+
 </details>
 
 <details>
